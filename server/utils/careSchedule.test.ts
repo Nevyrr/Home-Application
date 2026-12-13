@@ -109,3 +109,21 @@ test("legacy records accept unset intervals and models retain care fields", asyn
   nono.vaccineIntervalMonths = 1.5;
   await assert.rejects(nono.validate());
 });
+
+test("Le rendez-vous chez le toiletteur reste manuel", () => {
+  for (const groomingDate of ["17/06/2027", ""]) {
+    const update = buildCareDateUpdate("taco", "groomingDate", groomingDate, {});
+    assert.deepEqual(update, groomingDate ? { groomingDate } : { groomingDate, groomingTime: "" });
+    assert.deepEqual(getCareReminderUpdates("taco", update), {});
+  }
+});
+
+test("Les horaires des rendez-vous sont facultatifs et validés", () => {
+  for (const [profile, key] of [["taco", "grooming"], ["nono", "checkup"]] as const) {
+    const date = "17/06/2027";
+    const update = (time: string) => buildCareDateUpdate(profile, key + "Date", date, {}, time);
+    assert.deepEqual(update("09:30"), { [key + "Date"]: date, [key + "Time"]: "09:30" });
+    assert.equal(update("")[key + "Time"], "");
+    assert.throws(() => update("24:00"));
+  }
+});

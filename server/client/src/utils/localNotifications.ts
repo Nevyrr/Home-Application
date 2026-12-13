@@ -1,4 +1,5 @@
 import { parseStoredDate, startOfDay } from "./dateUtils.ts";
+import { parseTaskDate } from "./taskAgenda.ts";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Nono, ReminderPost, Taco } from "../types/index.ts";
 
@@ -7,6 +8,7 @@ export interface ScheduledReminder {
   title: string;
   body: string;
   at: Date;
+  task?: Pick<ReminderPost, "_id" | "updatedAt">;
 }
 
 const TACO_VERMIFUGE_ID = 101;
@@ -62,7 +64,8 @@ const buildUpcomingReminder = (
     return null;
   }
 
-  return { id, title, body, at: atTime(parsedDate, hour, minute) };
+  const at = atTime(parsedDate, hour, minute);
+  return at.getTime() > Date.now() ? { id, title, body, at } : null;
 };
 
 export const buildTacoReminders = (
@@ -72,24 +75,24 @@ export const buildTacoReminders = (
     buildUpcomingReminder(
       TACO_VERMIFUGE_ID,
       taco.vermifugeReminder,
-      "Vermifuge Coco",
-      "Le rappel du vermifuge pour Coco arrive a echeance aujourd'hui.",
+      "Vermifuge Taco",
+      "Le rappel du vermifuge pour Taco arrive a echeance aujourd'hui.",
       8,
       0
     ),
     buildUpcomingReminder(
       TACO_ANTIPUCE_ID,
       taco.antiPuceReminder,
-      "Anti-puce Coco",
-      "Le rappel de l'anti-puce pour Coco arrive a echeance aujourd'hui.",
+      "Anti-puce Taco",
+      "Le rappel de l'anti-puce pour Taco arrive a echeance aujourd'hui.",
       8,
       0
     ),
     buildUpcomingReminder(
       TACO_VACCINE_ID,
       taco.annualVaccineReminder,
-      "Vaccin annuel Coco",
-      "Le rappel du vaccin annuel de Coco arrive a echeance aujourd'hui.",
+      "Vaccin annuel Taco",
+      "Le rappel du vaccin annuel de Taco arrive a echeance aujourd'hui.",
       8,
       0
     ),
@@ -135,17 +138,17 @@ const parseDueTime = (dueTime?: string | null): { hour: number; minute: number }
  * Les taches n'ont qu'une date par defaut (notif le matin de l'echeance, comme l'email).
  * Si une heure precise est renseignee, on bascule sur une notif 30 min avant.
  */
-export const buildReminderPostReminders = (posts: ReminderPost[]): ScheduledReminder[] => {
+export const buildReminderPostReminders = (posts: ReminderPost[], canManage: (task: ReminderPost) => boolean = () => true): ScheduledReminder[] => {
   const now = new Date();
 
-  const reminders = posts.map((post) => {
-    if (post.status === "done" || post.amount == null || !post.dueDate) {
+  const reminders = posts.map((post): ScheduledReminder | null => {
+    if (post.status === "done" || !post.dueDate) {
       return null;
     }
 
-    const dueDate = new Date(post.dueDate);
+    const dueDate = parseTaskDate(post.dueDate);
 
-    if (Number.isNaN(dueDate.getTime())) {
+    if (!dueDate) {
       return null;
     }
 
@@ -169,6 +172,7 @@ export const buildReminderPostReminders = (posts: ReminderPost[]): ScheduledRemi
         ]
           .filter(Boolean)
           .join("\n"),
+        task: canManage(post) ? { _id: post._id, updatedAt: post.updatedAt } : undefined,
         at: notifyAt,
       };
     }
@@ -177,6 +181,8 @@ export const buildReminderPostReminders = (posts: ReminderPost[]): ScheduledRemi
       return null;
     }
 
+    const morning = atTime(dueDate, 8, 0);
+    if (morning.getTime() <= now.getTime()) return null;
     return {
       id,
       title: `Echeance : ${post.title}`,
@@ -186,7 +192,8 @@ export const buildReminderPostReminders = (posts: ReminderPost[]): ScheduledRemi
       ]
         .filter(Boolean)
         .join("\n"),
-      at: atTime(dueDate, 8, 0),
+      task: canManage(post) ? { _id: post._id, updatedAt: post.updatedAt } : undefined,
+      at: morning,
     };
   });
 
@@ -197,7 +204,7 @@ const isAnyManagedId = (id: number): boolean =>
   isTacoManagedId(id) || isNonoManagedId(id) || isReminderPostManagedId(id) || isRetiredId(id);
 
 /**
- * Annule tous les rappels geres par l'appli (Coco, Nono, taches et anciennes versions), sans en
+ * Annule tous les rappels geres par l'appli (Taco, Nono, taches et anciennes versions), sans en
  * reprogrammer. Utilise quand l'utilisateur desactive les notifications sur son profil.
  */
 const cancelManagedReminders = async (matchesId: (id: number) => boolean): Promise<void> => {
@@ -232,7 +239,7 @@ export const rescheduleReminders = async (
   reminders: ScheduledReminder[],
   isManagedId: (id: number) => boolean
 ): Promise<void> => {
-  const granted = await requestNotificationPermission();
+  const granted = (await LocalNotifications.checkPermissions()).display === "granted";
 
   if (!granted) {
     return;
@@ -247,6 +254,7 @@ export const rescheduleReminders = async (
   await LocalNotifications.schedule({
     notifications: reminders.map((reminder) => ({
       id: reminder.id,
+      ...(reminder.task?.updatedAt && { actionTypeId: "TASK", extra: reminder.task }),
       title: reminder.title,
       body: reminder.body,
       schedule: { at: reminder.at, allowWhileIdle: true },

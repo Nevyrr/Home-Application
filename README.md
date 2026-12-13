@@ -1,5 +1,9 @@
 # 🏡 Home Application
 
+[Guide du mode salon, des puces NFC et des notifications](docs/MAISON.md)
+
+[Journal du projet, vérifications et prochaines fonctionnalités](JOURNAL.md)
+
 A **personal home management web application** built with the **MERN stack** (MongoDB, Express.js, React, Node.js).  
 It helps you **organize your daily life** by managing tasks, shopping, and health tracking for Coco and Nono.
 
@@ -12,6 +16,9 @@ It helps you **organize your daily life** by managing tasks, shopping, and healt
 
 - **✅ Tasks & Reminders**
   Organize household tasks and track their due dates.
+
+- **Enfants · Corvées**
+  Depuis Famille, consulter les tours de tous les participants. Le responsable définit une liste commune, des poids et une cadence de rotation. Voir les [règles de répartition](docs/FOYER.md#enfants-et-corvées).
 
 - **💉 Pet Vaccine Tracking**  
   Track care dates and automatically calculate the next reminder from the configured interval.
@@ -47,9 +54,9 @@ It helps you **organize your daily life** by managing tasks, shopping, and healt
 ## 📦 Installation
 
 Le projet recommande **Node.js 24 LTS** (version exacte dans `.node-version`) et
-**npm 12.0.2**. Node 26 et les versions plus récentes sont aussi acceptés. Avec
+**npm 12.2.3**. Node 26 et les versions plus récentes sont aussi acceptés. Avec
 Node 24, active cette version avec ton gestionnaire de versions, puis installe npm
-avec `npm install --global npm@12.0.2`. Les fichiers du projet ne changent pas
+avec `npm install --global npm@12.2.3`. Les fichiers du projet ne changent pas
 automatiquement la version de Node installée sur le poste ou l'hébergement.
 
 1. **Clone the repository**
@@ -81,10 +88,11 @@ automatiquement la version de Node installée sur le poste ou l'hébergement.
    DB_URI=mongodb://localhost:27017
    
    # Clé secrète JWT (obligatoire)
-   # Utilisez une clé longue et aléatoire en production (minimum 32 caractères recommandé)
+   # Utilisez une clé longue et aléatoire en production (minimum 32 caractères obligatoire)
    # Vous pouvez générer une clé avec : openssl rand -base64 32
    SECRET=votre_cle_secrete_jwt_tres_longue_et_aleatoire_ici
    
+   # En production, choisir un code indépendant de SECRET de 16 caractères minimum.
    # Code d'invitation requis pour créer un compte par email/mot de passe (obligatoire pour
    # autoriser l'inscription : sans cette variable, la création de compte est désactivée).
    # Note : la connexion Google ne crée jamais de nouveau compte, elle ne fait que connecter
@@ -101,8 +109,8 @@ automatiquement la version de Node installée sur le poste ou l'hébergement.
    # Environnement (défaut: development)
    NODE_ENV=development
 
-   # Fuseau des emails de rappel programmés (défaut : Europe/Budapest)
-   REMINDER_TIME_ZONE=Europe/Budapest
+   # Fuseau familial des rappels et des repas (défaut Europe/Paris)
+   REMINDER_TIME_ZONE=Europe/Paris
    
    # URL du frontend pour CORS en production
    FRONTEND_URL=http://localhost:5173
@@ -126,6 +134,8 @@ automatiquement la version de Node installée sur le poste ou l'hébergement.
    PORT=4000
    ```
    
+   Consulter le [guide de sécurité et de déploiement](docs/SECURITE.md) avant la mise en production.
+
 4. **Run the application**  
    
    **Option 1 : Lancer les deux serveurs en une seule commande** (recommandé)
@@ -150,9 +160,16 @@ automatiquement la version de Node installée sur le poste ou l'hébergement.
 
 ## Vérifications du projet
 
+Le workflow GitHub Actions `Checks` vérifie chaque push et chaque pull request
+sur Ubuntu et Windows. Les tests tournent en UTC sur Ubuntu et dans le fuseau
+`America/New_York` sur Windows pour détecter les décalages de date. Chaque audit
+npm a sa propre étape. Une erreur sur un système laisse l’autre terminer.
+Ce workflow ne déclenche pas lui-même de déploiement sur Render.
+
 Après l'installation des dépendances, depuis la racine :
 
 ```bash
+npm run lint   # Analyse statique du client, du serveur et des scripts avec Oxlint
 npm run check  # Vérification TypeScript du serveur et de l'interface
 npm test       # Tests des échéances, dates et notifications
 npm run build  # Compilation du serveur et de l'interface
@@ -160,8 +177,8 @@ npm run audit:all # Audit des trois arbres de dépendances, outils inclus
 npm run verify # Tous les contrôles ci-dessus
 ```
 
-Le build du serveur exécute d'abord son script `prebuild`, qui réinstalle le client
-depuis `server/client/package-lock.json` avec les outils nécessaires à Vite. Cela rend
+Le script `prebuild` réinstalle les dépendances du serveur et du client depuis
+leurs fichiers `package-lock.json`, y compris les outils TypeScript et Vite. Cela rend
 le build reproductible sur Render même lorsque le service restaure un ancien cache et
 exécute uniquement `npm run build` depuis `server/`.
 

@@ -17,6 +17,13 @@ export const toStoredDate = (date: Date | null): string => {
 
 export const startOfDay = (date: Date): Date => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
+export function withinNext30Days(date: Date, today: Date): boolean {
+  const start = startOfDay(today);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 31);
+  return date >= start && date < end;
+}
+
 /** Sort reminders chronologically, keeping missing or invalid dates at the end. */
 export const compareDueDates = (left?: string | null, right?: string | null): number => {
   const leftTime = parseStoredDate(left)?.getTime();

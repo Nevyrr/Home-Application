@@ -1,5 +1,5 @@
 import express from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import {
   registerUser,
   loginUser,
@@ -49,7 +49,8 @@ router.post('/login', authLimiter, validate(loginSchema), asyncHandler(loginUser
 router.post('/google', authLimiter, validate(z.object({ credential: z.string().min(1) })), asyncHandler(loginWithGoogle));
 router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), asyncHandler(forgotPassword));
 router.post('/reset-password', authLimiter, validate(resetPasswordSchema), asyncHandler(resetPassword));
-router.post('/refresh', authLimiter, validate(z.object({ refreshToken: z.string() })), asyncHandler(refreshToken));
+const sessionLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false });
+router.post('/refresh', sessionLimiter, validate(z.object({ refreshToken: z.string() })), asyncHandler(refreshToken));
 
 // Protected routes
 router.get('/', auth, requireAdmin, asyncHandler(listUsers));
@@ -57,7 +58,7 @@ router.get('/verify', auth, asyncHandler(verifyAuth));
 router.post('/logout', auth, asyncHandler(logout));
 router.patch('/:id/access', auth, requireAdmin, validate(adminUserRoleSchema), asyncHandler(updateUserAccess));
 router.delete('/:id', auth, requireAdmin, asyncHandler(deleteUserAccount));
-router.put('/:id', auth, validate(updateUserSchema), asyncHandler(updateUser));
+router.put('/:id', auth, (req, res, next) => req.body?.currentPassword ? authLimiter(req, res, next) : next(), validate(updateUserSchema), asyncHandler(updateUser));
 
 export { router as UsersRoutes };
 

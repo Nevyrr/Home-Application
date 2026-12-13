@@ -80,8 +80,8 @@ const persistStoredUser = (user: User): User => {
   localStorage.setItem(STORAGE_KEYS.email, user.email || "");
   localStorage.setItem(STORAGE_KEYS.receiveEmail, String(user.receiveEmail ?? false));
   localStorage.setItem(STORAGE_KEYS.isAdmin, String(user.isAdmin ?? false));
-  localStorage.setItem(STORAGE_KEYS.accessLevel, user.accessLevel || "writable");
-  localStorage.setItem(STORAGE_KEYS.role, user.role || "writable");
+  localStorage.setItem(STORAGE_KEYS.accessLevel, user.accessLevel || "readonly");
+  localStorage.setItem(STORAGE_KEYS.role, user.role || "readonly");
 
   return loadStoredUser();
 };
@@ -106,8 +106,8 @@ export const updateStoredUser = (
     receiveEmail:
       patch.receiveEmail !== undefined ? String(patch.receiveEmail) : currentUser.receiveEmail,
     isAdmin: patch.isAdmin !== undefined ? String(patch.isAdmin) : currentUser.isAdmin,
-    accessLevel: patch.accessLevel ?? currentUser.accessLevel ?? "writable",
-    role: patch.role ?? currentUser.role ?? "writable",
+    accessLevel: patch.accessLevel ?? currentUser.accessLevel ?? "readonly",
+    role: patch.role ?? currentUser.role ?? "readonly",
   });
 };
 
@@ -153,7 +153,7 @@ export const storeSession = (response: SessionResponse): User => {
     email: sessionUser?.email || response.email || currentUser.email || "",
     receiveEmail: String(sessionUser?.receiveEmail ?? response.receiveEmail ?? currentUser.receiveEmail ?? false),
     isAdmin: String(sessionUser?.isAdmin ?? response.isAdmin ?? currentUser.isAdmin ?? false),
-    accessLevel: sessionUser?.accessLevel || response.accessLevel || currentUser.accessLevel || "writable",
-    role: sessionUser?.role || response.role || currentUser.role || "writable",
+    accessLevel: sessionUser?.accessLevel || response.accessLevel || currentUser.accessLevel || "readonly",
+    role: sessionUser?.role || response.role || currentUser.role || "readonly",
   });
 };

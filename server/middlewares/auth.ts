@@ -7,6 +7,7 @@ import { normalizeAccessLevel, syncUserAccessState } from "../utils/userAccess.j
 
 interface AuthRequest extends Request {
   user?: IUser | null;
+  sessionId?: string;
 }
 
 const auth = async (req: AuthRequest, _res: Response, next: NextFunction): Promise<void> => {
@@ -18,7 +19,7 @@ const auth = async (req: AuthRequest, _res: Response, next: NextFunction): Promi
     }
 
     // Grab the token from headers (taking the "Bearer " string away)
-    const token = authorization.split(" ")[1];
+    const token = /^Bearer ([^\s]+)$/i.exec(authorization)?.[1];
     if (!token) {
       return next(createError("Format de token invalide", 401));
     }
@@ -26,14 +27,12 @@ const auth = async (req: AuthRequest, _res: Response, next: NextFunction): Promi
     // Verify and decode the token
     const decoded = verifyToken(token);
 
-    // Vérifier que c'est un token d'accès (ou un ancien token sans type)
-    // Les anciens tokens n'ont pas le champ 'type', donc on les accepte pour compatibilité
-    if (decoded.type && decoded.type !== 'access') {
+    if (decoded.type !== 'access') {
       return next(createError("Type de token invalide. Utilisez un token d'accès", 401));
     }
 
-    // Save the user in request
-    const user = await User.findById(decoded._id).select("_id name email receiveEmail isAdmin accessLevel");
+    req.sessionId = decoded.sid;
+    const user = await User.findOne({ _id: decoded._id, "sessions.sid": decoded.sid }).select("_id name email receiveEmail isAdmin accessLevel");
     if (user) {
       await syncUserAccessState(user);
       req.user = {

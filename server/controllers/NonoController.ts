@@ -182,13 +182,13 @@ const readObjectIdValue = (value: unknown, label: string): Types.ObjectId => {
   return new Types.ObjectId(value);
 };
 
-const updateNonoField = async (field: NonoField, value: string) => {
+const updateNonoField = async (field: NonoField, value: string, time?: unknown) => {
   const current = field.endsWith("Date") ? await NonoModel.findOne().lean() : null;
-  const update = buildCareDateUpdate("nono", field, value, { ...current });
+  const update = buildCareDateUpdate("nono", field, value, { ...current }, time);
   const updatedNono = await NonoModel.findOneAndUpdate(
     {},
     { $set: update },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
   );
 
   if (!updatedNono) {
@@ -209,7 +209,7 @@ const appendBottleEntry = async (amountMl: number, date: string) => {
         },
       },
     },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
   );
 
   if (!updatedNono) {
@@ -230,7 +230,7 @@ const appendWeightEntry = async (date: string, weightKg: number) => {
         },
       },
     },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
   );
 
   if (!updatedNono) {
@@ -250,7 +250,7 @@ const removeBottleEntry = async (entryId: Types.ObjectId) => {
         },
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!updatedNono) {
@@ -270,7 +270,7 @@ const removeWeightEntry = async (entryId: Types.ObjectId) => {
         },
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!updatedNono) {
@@ -289,7 +289,7 @@ const getNonoData = async (_req: Request, res: Response): Promise<void> => {
   const reminders = getCareReminderUpdates("nono", { ...nono.toObject() });
   if (Object.keys(reminders).length > 0) {
     nono = await NonoModel.findOneAndUpdate(
-      { _id: nono._id }, { $set: reminders }, { new: true }
+      { _id: nono._id }, { $set: reminders }, { returnDocument: "after" }
     ) || nono;
   }
   sendSuccess(res, { nono: [nono] }, "Donnees Nono recuperees avec succes");
@@ -301,7 +301,7 @@ const updateBirthDate = async (req: Request, res: Response): Promise<void> => {
 };
 
 const updateCheckupDate = async (req: Request, res: Response): Promise<void> => {
-  const updatedNono = await updateNonoField("checkupDate", readStringValue(req.body.date, "Date de rendez-vous"));
+  const updatedNono = await updateNonoField("checkupDate", readStringValue(req.body.date, "Date de rendez-vous"), req.body.time);
   sendNonoUpdate(res, updatedNono, "Date du rendez-vous mise a jour avec succes");
 };
 
@@ -365,7 +365,7 @@ export const updateCare = async (req: Request, res: Response): Promise<void> => 
   const record = await NonoModel.findOneAndUpdate(
     {},
     { $set: update },
-    { new: true, upsert: true, setDefaultsOnInsert: true, runValidators: true }
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true, runValidators: true }
   );
   if (!record) throw createError("Données introuvables", 404);
   sendSuccess(res, { nono: [record] }, req.body.date === undefined

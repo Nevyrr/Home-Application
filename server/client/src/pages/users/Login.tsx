@@ -22,7 +22,7 @@ const Login = () => {
       email: storedUser.email || "",
       receiveEmail: storedUser.receiveEmail === "true",
       isAdmin: storedUser.isAdmin === "true",
-      accessLevel: storedUser.accessLevel || "writable",
+      accessLevel: storedUser.accessLevel || "readonly",
     });
   };
 

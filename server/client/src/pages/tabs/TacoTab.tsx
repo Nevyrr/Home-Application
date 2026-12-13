@@ -1,3 +1,5 @@
+import CocoMeals from "../../components/CocoMeals.tsx";
+import FamilyBack from "../../components/FamilyBack.tsx";
 import { compareDueDates, parseStoredDate, startOfDay } from "../../utils/dateUtils.ts";
 import ScheduleCard from "../../components/ScheduleCard.tsx";
 import { updateCare } from "../../controllers/CareController.ts";
@@ -6,6 +8,7 @@ import { Alert, ImageUpload, OverviewHero, Success } from "../../components/inde
 import {
   getTacoData,
   updateAntiPuceDate,
+  updateGroomingDate,
   updateAnnualVaccineDate,
   updateVermifugeDate,
 } from "../../controllers/TacoController.ts";
@@ -16,7 +19,7 @@ import { canUserWrite } from "../../utils/permissions.ts";
 
 const DEFAULT_TACO_BIRTH_DATE = "07/08/2022";
 
-const formatDisplayDate = (dateString?: string | null): string => dateString || "A definir";
+const formatDisplayDate = (dateString?: string | null): string => dateString || "À définir";
 
 const formatYearCount = (years: number): string => `${years} an${years > 1 ? "s" : ""}`;
 
@@ -24,7 +27,7 @@ const formatPetAge = (birthDate: string): string => {
   const parsedBirthDate = parseStoredDate(birthDate || DEFAULT_TACO_BIRTH_DATE);
 
   if (!parsedBirthDate) {
-    return "A renseigner";
+    return "À renseigner";
   }
 
   const today = startOfDay(new Date());
@@ -62,7 +65,7 @@ const formatPetAge = (birthDate: string): string => {
 
 const formatWeight = (weightKg?: number | null): string => {
   if (typeof weightKg !== "number" || Number.isNaN(weightKg)) {
-    return "A renseigner";
+    return "À renseigner";
   }
 
   return `${weightKg.toLocaleString("fr-FR", {
@@ -71,17 +74,18 @@ const formatWeight = (weightKg?: number | null): string => {
   })} kg`;
 };
 
-const getNextMilestone = (taco: Taco): { label: string; date: string; overdue: boolean } | null => {
+const getNextMilestone = (taco: Taco): { label: string; date: string; time?: string; overdue: boolean } | null => {
   const entries = [
     { label: "Vermifuge", date: taco.vermifugeReminder },
-    { label: "Anti-puce", date: taco.antiPuceReminder },
+    { label: "Anti-puces", date: taco.antiPuceReminder },
+    { label: "Toiletteur", date: taco.groomingDate, time: taco.groomingTime },
     { label: "Vaccin annuel", date: taco.annualVaccineReminder },
   ]
     .map((entry) => ({
       ...entry,
       parsedDate: parseStoredDate(entry.date),
     }))
-    .filter((entry): entry is { label: string; date: string; parsedDate: Date } => Boolean(entry.parsedDate));
+    .filter((entry): entry is { label: string; date: string; time?: string; parsedDate: Date } => Boolean(entry.parsedDate));
 
   if (entries.length === 0) {
     return null;
@@ -91,6 +95,7 @@ const getNextMilestone = (taco: Taco): { label: string; date: string; overdue: b
   return {
     label: next.label,
     date: next.date,
+    time: next.time,
     overdue: startOfDay(next.parsedDate).getTime() < startOfDay(new Date()).getTime(),
   };
 };
@@ -114,7 +119,7 @@ const TacoTab = () => {
 
   useEffect(() => {
     loadTaco().catch((loadError) => {
-      setError(loadError instanceof Error ? loadError.message : "Erreur lors du chargement de l'espace Taco");
+      setError(loadError instanceof Error ? loadError.message : "Erreur lors du chargement de l'espace de Taco");
     });
   }, []);
 
@@ -154,7 +159,7 @@ const TacoTab = () => {
     },
     {
       key: "anti-puce",
-      title: "Anti-puce",
+      title: "Anti-puces",
       icon: "fa-bug",
       accentClass: "accent-apricot",
       primaryLabel: "Date d'application",
@@ -166,6 +171,18 @@ const TacoTab = () => {
         onSave: (months: number, date?: string) => saveCare("antipuce", months, date),
       },
       dueDate: taco.antiPuceReminder,
+    },
+    {
+      key: "grooming",
+      title: "Toiletteur",
+      icon: "fa-scissors",
+      accentClass: "accent-mint",
+      primaryLabel: "Date du rendez-vous",
+      primaryValue: taco.groomingDate,
+      onPrimaryChange: (date: string) => saveDate(value => updateGroomingDate(value, taco.groomingTime), date),
+      appointmentTime: taco.groomingTime ?? "",
+      onTimeChange: (time: string) => saveDate(value => updateGroomingDate(value, time), taco.groomingDate),
+      dueDate: taco.groomingDate,
     },
     {
       key: "vaccine",
@@ -186,70 +203,64 @@ const TacoTab = () => {
     .sort((leftCard, rightCard) => compareDueDates(leftCard.dueDate, rightCard.dueDate));
   const heroStats = [
     {
-      label: "Age",
+      label: "Âge",
       value: formatPetAge(taco.birthDate),
-      note: taco.birthDate ? `Ne le ${formatDisplayDate(taco.birthDate)}` : "Ajoutez sa date de naissance",
+      note: taco.birthDate ? `Né le ${formatDisplayDate(taco.birthDate)}` : "Ajoutez sa date de naissance",
     },
     {
       label: "Poids",
       value: formatWeight(taco.weightKg),
-      note: "Derniere mesure enregistree",
+      note: "Dernière pesée",
     },
     {
-      label: "Prochaine echeance",
+      label: "Prochaine échéance",
       value: nextMilestone ? nextMilestone.label : "Aucune",
       valueClassName: nextMilestone?.overdue ? "is-overdue" : undefined,
       note: nextMilestone
-        ? `${nextMilestone.overdue ? "En retard depuis" : "Le"} ${formatDisplayDate(nextMilestone.date)}`
+        ? `${nextMilestone.overdue ? "En retard depuis" : "Le"} ${formatDisplayDate(nextMilestone.date)}${nextMilestone.time ? " à " + nextMilestone.time : ""}`
         : "Ajoutez un premier rappel",
     },
   ];
 
   return (
-    <section className="card nono-shell">
+    <section className="card nono-shell coco-book">
       {success && <Success msg={success} setMsg={setSuccess} />}
       {error && <Alert msg={error} setMsg={setError} />}
 
+      <FamilyBack />
       <OverviewHero
-        eyebrow="Suivi compagnon"
-        title="TACO"
+        eyebrow="Carnet de santé"
+        title="Taco"
         badgeIcon="fa-dog"
         stats={heroStats}
         className="taco-hero"
         badgeClassName="taco-badge"
       />
+      <CocoMeals canWrite={canWrite} />
 
-      <div className="nono-layout">
-        <div className="nono-main">
-          <section className="nono-panel">
-            <div className="nono-panel-head">
-              <div>
-                <p className="eyebrow">Sante et prevention</p>
-                <h2>Les soins a suivre pour Taco</h2>
-              </div>
-            </div>
-
-            <div className="nono-card-grid">
-              {scheduleCards.map(({ key, dueDate: _dueDate, ...card }) => (
-                <ScheduleCard key={key} {...card} disabled={!canWrite} />
-              ))}
-            </div>
-          </section>
+      <section className="nono-panel">
+        <div className="nono-panel-head">
+          <div>
+            <p className="eyebrow">Santé et prévention</p>
+            <h2>Les soins de Taco</h2>
+          </div>
         </div>
+        <div className="nono-card-grid">
+          {scheduleCards.map(({ key, dueDate: _dueDate, ...card }) => (
+            <ScheduleCard key={key} {...card} disabled={!canWrite} />
+          ))}
+        </div>
+      </section>
 
-        <aside className="nono-side">
-          <section className="nono-panel">
-            <div className="nono-panel-head">
-              <div>
-                <p className="eyebrow">Documents</p>
-                <h2>Ordonnances et pieces utiles</h2>
-              </div>
-            </div>
-
-            <ImageUpload canWrite={canWrite} />
-          </section>
-        </aside>
-      </div>
+      <section className="nono-panel">
+        <div className="nono-panel-head">
+          <div>
+            <p className="eyebrow">Documents</p>
+            <h2>Ordonnances et pièces utiles</h2>
+          </div>
+        </div>
+        <ImageUpload canWrite={canWrite} />
+      </section>
     </section>
   );
 };

@@ -104,7 +104,14 @@ export const errorHandler = (
   let errors: Record<string, string[]> | undefined;
 
   // Erreur personnalisée AppError
-  if ((err as AppError).statusCode) {
+  if (res.headersSent) return _next(err);
+  if (err.name === "MulterError") {
+    statusCode = (err as { code?: string }).code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    message = "Fichier invalide ou trop volumineux";
+  } else if ((err as AppError).statusCode && !(err as AppError).isOperational) {
+    statusCode = (err as AppError).statusCode!;
+    message = statusCode === 413 ? "Requête trop volumineuse" : "Requête invalide";
+  } else if ((err as AppError).statusCode) {
     statusCode = (err as AppError).statusCode!;
     message = err.message;
     errors = (err as AppError).errors;
@@ -128,26 +135,9 @@ export const errorHandler = (
     message = err.message || message;
   }
 
-  // Log l'erreur
-  if (statusCode >= 500) {
-    logger.error(`[${statusCode}] ${message}`, {
-      error: err,
-      stack: err.stack,
-      path: req.path,
-      method: req.method,
-    });
-  } else {
-    logger.warn(`[${statusCode}] ${message}`, {
-      path: req.path,
-      method: req.method,
-    });
-  }
-
-  // En production, ne pas exposer les détails des erreurs internes
-  const responseMessage =
-    statusCode >= 500 && process.env.NODE_ENV === 'production'
-      ? 'Une erreur interne est survenue'
-      : message;
+  // Never log a request body, credentials or database values from a raw exception.
+  if (statusCode >= 500) logger.error(`[${statusCode}] ${req.method} ${err.name}`);
+  const responseMessage = statusCode >= 500 ? 'Une erreur interne est survenue' : message;
 
   // Envoyer la réponse avec le format standardisé
   if (errors) {

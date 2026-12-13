@@ -1,4 +1,4 @@
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 
 /**
  * L'IA coute reellement de l'argent par appel : limite dediee pour eviter les abus

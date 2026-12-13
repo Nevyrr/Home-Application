@@ -11,6 +11,8 @@ interface OverviewHeroProps {
   eyebrow: string;
   title: ReactNode;
   subtitle?: ReactNode;
+  action?: ReactNode;
+  extraStat?: ReactNode;
   badgeIcon: string;
   stats: OverviewStatItem[];
   className?: string;
@@ -23,6 +25,8 @@ const OverviewHero = ({
   eyebrow,
   title,
   subtitle,
+  action,
+  extraStat,
   badgeIcon,
   stats,
   className,
@@ -44,6 +48,7 @@ const OverviewHero = ({
       </div>
     </div>
 
+    {action}
     <div className="nono-stats">
       {stats.map((stat) => (
         <div key={stat.label} className="nono-stat">
@@ -52,6 +57,7 @@ const OverviewHero = ({
           {stat.note ? <span className="nono-stat-note">{stat.note}</span> : null}
         </div>
       ))}
+      {extraStat}
     </div>
   </div>
 );

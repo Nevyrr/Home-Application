@@ -1,7 +1,7 @@
 import type { IUser, UserAccessLevel, UserRole } from "../types/index.js";
 import { env } from "../config/env.js";
 
-const DEFAULT_ACCESS_LEVEL: UserAccessLevel = "writable";
+const DEFAULT_ACCESS_LEVEL: UserAccessLevel = "readonly";
 
 const normalizeEmail = (email: string): string => email.trim().toLowerCase();
 
@@ -13,7 +13,7 @@ const bootstrapAdminEmails = new Set(
 );
 
 export const normalizeAccessLevel = (value?: string | null): UserAccessLevel =>
-  value === "readonly" ? "readonly" : DEFAULT_ACCESS_LEVEL;
+  value === "writable" ? "writable" : DEFAULT_ACCESS_LEVEL;
 
 export const isBootstrapAdminEmail = (email?: string | null): boolean =>
   typeof email === "string" && bootstrapAdminEmails.has(normalizeEmail(email));
@@ -31,7 +31,7 @@ export const syncUserAccessState = async <
 ): Promise<TUser> => {
   let hasChanges = false;
 
-  if (normalizeAccessLevel(user.accessLevel) !== user.accessLevel) {
+  if (user.accessLevel !== "writable" && user.accessLevel !== "readonly") {
     user.accessLevel = DEFAULT_ACCESS_LEVEL;
     hasChanges = true;
   }

@@ -14,6 +14,8 @@ interface ScheduleCardProps {
   primaryLabel: string;
   primaryValue: string;
   onPrimaryChange: (date: string) => Promise<void>;
+  appointmentTime?: string;
+  onTimeChange?: (time: string) => Promise<void>;
   secondaryValue?: string;
   disabled?: boolean;
   recurrence?: {
@@ -30,6 +32,8 @@ const ScheduleCard = ({
   primaryLabel,
   primaryValue,
   onPrimaryChange,
+  appointmentTime,
+  onTimeChange,
   secondaryValue,
   disabled = false,
   recurrence,
@@ -107,10 +111,29 @@ const ScheduleCard = ({
           />
         </label>
 
+        {onTimeChange && (
+          <label className="nono-field">
+            <span>Heure du rendez-vous</span>
+            <input
+              key={primaryValue + appointmentTime}
+              type="time"
+              className="input compact-date-input"
+              defaultValue={appointmentTime}
+              disabled={disabled || !primaryValue}
+              onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
+              onBlur={({ currentTarget }) => {
+                if (currentTarget.validity.valid && currentTarget.value !== appointmentTime) {
+                  void onTimeChange(currentTarget.value);
+                }
+              }}
+            />
+          </label>
+        )}
+
         {recurrence && (
           <div className="care-recurrence">
             <label className="nono-field">
-              <span>Intervalle entre deux soins (mois)</span>
+              <span>Intervalle (mois)</span>
               <input
                 className="input care-interval-input"
                 type="number"

@@ -24,6 +24,7 @@ const QuantityInput = ({ count, unit, onChange, disabled = false }: QuantityInpu
     return (
         <div className="quantity-input-row">
             <input
+                aria-label="Quantité"
                 type="number"
                 value={count}
                 disabled={disabled}
@@ -32,19 +33,21 @@ const QuantityInput = ({ count, unit, onChange, disabled = false }: QuantityInpu
                 placeholder="Qt"
                 min="0"
                 max="999"
-                step="1"
-                inputMode="numeric"
+                step="any"
+                inputMode="decimal"
                 title="Entrez un nombre entre 0 et 999"
             />
             <select
+                aria-label="Unité"
                 value={normalizedUnit}
                 disabled={disabled}
                 onChange={handleUnitChange}
                 className="input quantity-input-unit"
             >
+                {!SHOPPING_UNITS.some(unit => unit === normalizedUnit) && <option>{normalizedUnit}</option>}
                 {SHOPPING_UNITS.map((unitOption) => (
                     <option key={unitOption} value={unitOption}>
-                        {unitOption}
+                        {unitOption || "Unité"}
                     </option>
                 ))}
             </select>

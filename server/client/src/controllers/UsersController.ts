@@ -8,6 +8,7 @@ interface UpdateUserData {
   name?: string;
   email?: string;
   password?: string;
+  currentPassword?: string;
   receiveEmail?: boolean;
 }
 
@@ -79,6 +80,7 @@ const updateUser = async (user: UpdateUserData): Promise<void> => {
       name: user.name,
       email: user.email,
       password: user.password,
+      currentPassword: user.currentPassword,
       receiveEmail: user.receiveEmail,
     }),
   });

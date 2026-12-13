@@ -142,7 +142,7 @@ const ImageUpload = ({ canWrite = true }: { canWrite?: boolean }) => {
       return;
     }
 
-    if (!window.confirm("Etes-vous sur de vouloir supprimer cette ordonnance ?")) {
+    if (!window.confirm("Es-tu sûr de vouloir supprimer cette ordonnance ?")) {
       return;
     }
 
@@ -161,7 +161,7 @@ const ImageUpload = ({ canWrite = true }: { canWrite?: boolean }) => {
         return nextUrls;
       });
 
-      setMessage("Ordonnance supprimee avec succes");
+      setMessage("Ordonnance supprimée avec succès");
       setMessageType("success");
       await loadImages();
     } catch (error) {
@@ -173,10 +173,11 @@ const ImageUpload = ({ canWrite = true }: { canWrite?: boolean }) => {
   return (
     <div className="taco-upload-shell">
       <div className="taco-upload-toolbar">
-        <label htmlFor="file-input" className={`ghost-button taco-upload-picker ${!canWrite ? "pointer-events-none opacity-60" : ""}`}>
+        <button type="button" className="ghost-button taco-upload-picker" disabled={!canWrite}
+          onClick={() => fileInputRef.current?.click()}>
           <i className="fa-solid fa-upload"></i>
           Choisir un fichier
-        </label>
+        </button>
 
         <input
           ref={fileInputRef}
@@ -190,7 +191,7 @@ const ImageUpload = ({ canWrite = true }: { canWrite?: boolean }) => {
 
         <div className={`taco-file-pill ${selectedFile ? "is-selected" : ""}`}>
           <i className={`fa-solid ${selectedFile ? "fa-file-image" : "fa-paperclip"}`}></i>
-          <span>{selectedFile ? selectedFile.name : "PNG ou JPG uniquement"}</span>
+          <span>{selectedFile ? selectedFile.name : "PNG ou JPG"}</span>
         </div>
 
         <button
@@ -221,17 +222,14 @@ const ImageUpload = ({ canWrite = true }: { canWrite?: boolean }) => {
       )}
 
       <div className="taco-gallery-head">
-        <div>
-          <p className="eyebrow">Documents</p>
-          <h3>Ordonnances enregistrees</h3>
-        </div>
+        <h3>Ordonnances enregistrées</h3>
         <span className="taco-gallery-count">{images.length}</span>
       </div>
 
       {images.length === 0 ? (
         <div className="taco-empty-state">
           <i className="fa-solid fa-folder-open"></i>
-          <p>Aucune ordonnance enregistree pour le moment.</p>
+          <p>Aucune ordonnance enregistrée pour le moment.</p>
           <small>Ajoutez une photo ici pour garder les documents utiles accessibles rapidement.</small>
         </div>
       ) : (

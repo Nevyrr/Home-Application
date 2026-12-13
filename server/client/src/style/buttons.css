@@ -1,0 +1,109 @@
+/* Shared interaction states. Keep sizing local for controls embedded in rows and cards. */
+:where(button, [role="button"], input[type="button"], input[type="submit"], input[type="reset"], summary,
+       a.btn, a.ghost-button, a.hub-chip, a.topbar-button) {
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease,
+              box-shadow 160ms ease, opacity 160ms ease;
+
+  &:is(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+    opacity: .55;
+    box-shadow: none;
+  }
+
+  /* Tints transparent, selected and image-backed buttons without changing their layout. */
+  &:not(:disabled, [aria-disabled="true"]) {
+    @media (hover: hover) {
+      &:hover {
+        box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--action-accent, var(--text-link)) 11%, transparent);
+      }
+    }
+
+    &:active {
+      box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--action-accent, var(--text-link)) 20%, transparent);
+      transition-duration: 60ms;
+    }
+  }
+}
+
+@layer components {
+  :where(.btn, .ghost-button, .icon-button, .danger-button) {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: .55rem;
+    min-height: 2.75rem;
+    padding: .7rem 1rem;
+    font-weight: 700;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    background-color: var(--bg-soft);
+  }
+
+  .btn {
+    width: 100%;
+    padding: .875rem;
+    border-color: var(--btn-border);
+    box-shadow: var(--shadow-sm);
+  }
+
+  :where(.icon-button) {
+    min-height: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border-radius: 50%;
+  }
+}
+
+.btn, .mine-filter[aria-pressed="true"] {
+  background-color: var(--btn-bg);
+  color: #fff;
+}
+
+button.item-action {
+  display: inline-grid;
+  place-items: center;
+  justify-self: end;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-link);
+  background: transparent;
+}
+button.item-action-delete { color: var(--danger); }
+
+:is(.danger-button, .item-action-delete, .grocery-delete, .nono-history-delete, .taco-gallery-delete) {
+  --action-accent: var(--danger);
+}
+
+button.reminder-task-card[data-movable="true"] { cursor: grab; }
+button.reminder-task-card[data-movable="true"]:active { cursor: grabbing; }
+
+:where(button, [role="button"], summary, .btn, .ghost-button, .hub-chip):focus-visible {
+  outline: 3px solid var(--text-link);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  :is(.btn, .mine-filter[aria-pressed="true"]):not(:disabled, [aria-disabled="true"]):hover {
+    background-color: var(--btn-hover-bg);
+    border-color: var(--btn-hover-border);
+    color: white;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--btn-bg) 24%, transparent);
+  }
+
+  :is(.ghost-button, .reminder-add, .reminder-task-card):enabled:hover {
+    border-color: color-mix(in srgb, var(--text-link) 55%, var(--border));
+  }
+
+  :is(.grocery-delete, .taco-gallery-delete):enabled:hover { color: var(--danger); }
+}
+
+:is(.btn, .mine-filter[aria-pressed="true"]):not(:disabled, [aria-disabled="true"]):active {
+  background-color: var(--btn-hover-bg);
+  box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / 14%);
+}

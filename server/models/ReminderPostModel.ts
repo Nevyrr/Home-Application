@@ -31,6 +31,8 @@ const ReminderPostSchema = new Schema<IReminderPost>({
         default: "todo",
         required: true,
     },
+    assignee: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    pushReceipts: { type: [String], default: [], select: false },
     dueDate: {
         type: Date,
         default: null,
@@ -46,6 +48,12 @@ const ReminderPostSchema = new Schema<IReminderPost>({
     dueDateNotifiedAt: {
         type: Date,
         default: null,
+    },
+    recurrence: { type: String, enum: ["none", "daily", "weekly", "monthly"], default: "none" },
+    recurrenceDay: { type: Number, min: 1, max: 31, default: null },
+    completionHistory: {
+      type: [{ _id: false, completedAt: { type: Date, required: true }, dueDate: { type: Date, default: null } }],
+      default: [],
     },
     sortOrder: {
         type: Number,

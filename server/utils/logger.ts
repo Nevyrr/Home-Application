@@ -26,8 +26,8 @@ export const logger = winston.createLogger({
     // En production, on peut ajouter un fichier de log
     ...(process.env.NODE_ENV === 'production'
       ? [
-          new winston.transports.File({ filename: 'error.log', level: 'error' }),
-          new winston.transports.File({ filename: 'combined.log' }),
+          new winston.transports.File({ filename: 'error.log', maxsize: 5_000_000, maxFiles: 3, level: 'error' }),
+          new winston.transports.File({ filename: 'combined.log', maxsize: 5_000_000, maxFiles: 3 }),
         ]
       : []),
   ],

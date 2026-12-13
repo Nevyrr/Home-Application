@@ -68,7 +68,7 @@ const findJava = async () => {
     }
   }
 
-  for (const candidate of [...new Set(candidates)]) {
+  for (const candidate of new Set(candidates)) {
     const java = inspectJava(candidate);
     if (java?.major >= 21) return java;
   }

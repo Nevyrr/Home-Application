@@ -41,6 +41,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
     vermifugeReminder: "",
     antiPuceDate: "",
     antiPuceReminder: "",
+    groomingDate: "",
     annualVaccineDate: "",
     annualVaccineReminder: "",
     birthDate: DEFAULT_TACO_BIRTH_DATE,

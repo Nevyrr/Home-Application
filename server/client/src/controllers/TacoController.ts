@@ -21,6 +21,7 @@ const emptyTacoData: Taco = {
   vermifugeReminder: "",
   antiPuceDate: "",
   antiPuceReminder: "",
+  groomingDate: "",
   annualVaccineDate: "",
   annualVaccineReminder: "",
   birthDate: "07/08/2022",
@@ -36,11 +37,11 @@ const buildSuccessResponse = (data: ApiResponse): ApiResponse => ({
   success: getApiMessage(data),
 });
 
-const postTacoUpdate = async (path: string, date: string, fallbackMessage: string): Promise<ApiResponse> => {
+const postTacoUpdate = async (path: string, date: string, fallbackMessage: string, time?: string): Promise<ApiResponse> => {
   const res = await fetchWithAuth(path, {
     method: "POST",
     headers: jsonHeaders,
-    body: JSON.stringify({ date }),
+    body: JSON.stringify({ date, time }),
   });
 
   const data = await readApiResponse<ApiResponse>(res, fallbackMessage);
@@ -70,6 +71,9 @@ const updateAntiPuceDate = async (date: string): Promise<ApiResponse> =>
 
 const updateAntiPuceReminder = async (date: string): Promise<ApiResponse> =>
   postTacoUpdate("/api/taco/antipuce/reminder", date, "Impossible de mettre a jour le rappel anti-puce");
+
+const updateGroomingDate = async (date: string, time?: string): Promise<ApiResponse> =>
+  postTacoUpdate("/api/taco/grooming/date", date, "Impossible de modifier le rendez-vous chez le toiletteur", time);
 
 const updateAnnualVaccineDate = async (date: string): Promise<ApiResponse> =>
   postTacoUpdate("/api/taco/vaccine/date", date, "Impossible de mettre a jour la date du vaccin annuel");
@@ -143,6 +147,7 @@ export {
   updateVermifugeReminder,
   updateAntiPuceDate,
   updateAntiPuceReminder,
+  updateGroomingDate,
   updateAnnualVaccineDate,
   updateAnnualVaccineReminder,
   uploadFile,

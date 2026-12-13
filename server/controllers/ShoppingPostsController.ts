@@ -1,7 +1,6 @@
 import type { Request, Response } from "express";
 import mongoose from "mongoose";
-import ShoppingDay from "../models/ShoppingPostModel.js";
-import User from "../models/UserModel.js";
+import ShoppingDay, { sharedListId } from "../models/ShoppingPostModel.js";
 import { AuthRequest } from "../middlewares/auth.js";
 import { createError } from "../middlewares/errorHandler.js";
 import { sendSuccess, sendCreated, sendUpdated, sendDeleted } from "../utils/apiResponse.js";
@@ -11,279 +10,54 @@ import { logger } from "../utils/logger.js";
 
 /************************************ Get All Posts ************************************/
 const getPosts = async (_req: Request, res: Response): Promise<void> => {
-  // Grab all the posts from DB
-  const posts = await ShoppingDay.find().sort({ createdAt: "desc" });
-  for (const post of posts) {
-    post.shoppingList.sort((a, b) => b.priorityColor - a.priorityColor);
-  }
-  sendSuccess(res, { posts }, "Listes de courses récupérées avec succès");
+  // Unify legacy baskets at read time. No copying, deletion or renumbering of articles.
+  const id = await sharedListId();
+  const lists = await ShoppingDay.find().sort({ _id: 1 }).lean();
+  const shoppingList = lists.flatMap(list => list.shoppingList);
+  sendSuccess(res, { posts: [{ _id: id, name: "Courses", shoppingList }] }, "Courses chargées");
 };
 
-
-/************************************ Create New Shopping List ************************************/
-const addShoppingList = async (req: Request, res: Response): Promise<void> => {
-  // Grab the data from request body
-  const { name } = req.body;
-
-  // Check the field is not empty
-  if (!name) {
-    throw createError("Nom du panier requis", 400);
-  }
-
-  const shoppingDay = await ShoppingDay.create({ name, shoppingList: [] });
-  sendCreated(res, { shoppingDay }, `Panier "${name}" créé avec succès`);
-};
-
-/************************************ Rename Shopping List ************************************/
-const renameShoppingList = async (req: Request, res: Response): Promise<void> => {
-  // Grab the data from request body
-  const { name } = req.body;
-
-  // Check the ID is valid type
-  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-    throw createError("ID incorrect", 400);
-  }
-
-  // Check the field is not empty
-  if (!name) {
-    throw createError("Nom du panier requis", 400);
-  }
-
-  const updatedShoppingDay = await ShoppingDay.findByIdAndUpdate(
-    req.params.id,
-    { name },
-    { new: true }
-  );
-  if (!updatedShoppingDay) {
-    throw createError("Liste de courses non trouvée", 404);
-  }
-  sendUpdated(res, { shoppingDay: updatedShoppingDay }, `Panier "${name}" mis à jour avec succès`);
-};
-
-
-/************************************ Create New Shopping Post ************************************/
 const addPost = async (req: AuthRequest, res: Response): Promise<void> => {
-  // Grab the data from request body (validation déjà faite par le middleware)
-  const { shoppingListId, title, count, unit, priorityColor } = req.body;
-
-  if (!req.user) {
-    throw createError("Utilisateur non authentifié", 401);
-  }
-
-  // Find the authenticated user using the user id provided by request object
-  const user = await User.findById(req.user._id);
-
-  if (!user) {
-    throw createError("Utilisateur non trouvé", 404);
-  }
-
-  // find shoppingDayList
-  const shoppingDayList = await ShoppingDay.findOne({ _id: shoppingListId });
-
-  if (!shoppingDayList) {
-    throw createError("Liste de courses non trouvée", 404);
-  }
-
-  const shoppingDay = {
-    user: user._id,
-    username: user.name,
-    title,
-    count,
-    unit,
-    priorityColor
-  };
-
-  shoppingDayList.shoppingList.push(shoppingDay);
-  await shoppingDayList.save();
-
-  sendCreated(res, { shoppingPost: shoppingDay }, `Article "${title}" ajouté avec succès`);
-};
-
-/************************************ Delete Shopping Post ************************************/
-const deletePost = async (req: AuthRequest, res: Response): Promise<void> => {
-  // Check the ID is valid type
-  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-    throw createError("ID incorrect", 400);
-  }
-
-  if (!req.user) {
-    throw createError("Utilisateur non authentifié", 401);
-  }
-
-  const shoppingDayList = await ShoppingDay.findOne({
-    shoppingList: {
-      $elemMatch: { _id: req.params.id }
-    }
-  });
-
-  if (!shoppingDayList) {
-    throw createError("Liste de courses non trouvée", 404);
-  }
-
-  const shoppingPostIndex = shoppingDayList.shoppingList.findIndex((shoppingItem) => shoppingItem._id && shoppingItem._id.equals(new mongoose.Types.ObjectId(req.params.id)));
-  if (shoppingPostIndex === -1) {
-    throw createError("Article de course non trouvé", 404);
-  }
-
-  const shoppingPost = shoppingDayList.shoppingList[shoppingPostIndex];
-  const user = await User.findById(req.user._id);
-
-  if (!user) {
-    throw createError("Utilisateur non trouvé", 404);
-  }
-
-  if (!shoppingPost.user.equals(user._id) && !user.isAdmin) {
-    throw createError("Vous n'êtes pas autorisé à supprimer cet article", 403);
-  }
-
-  shoppingDayList.shoppingList.splice(shoppingPostIndex, 1);
-  if (shoppingDayList.shoppingList.length > 0) {
-    await shoppingDayList.save();
-  } else {
-    await shoppingDayList.deleteOne();
-  }
-  sendDeleted(res, "Article supprimé avec succès");
-};
-
-/************************************ Delete All Shopping Posts ************************************/
-const deletePosts = async (req: Request, res: Response): Promise<void> => {
-  const deleted = await ShoppingDay.deleteOne({ _id: req.params.id });
-  if (deleted.deletedCount === 0) {
-    throw createError("Liste de courses non trouvée", 404);
-  }
-  sendDeleted(res, "Tous les articles de cette date ont été supprimés");
-};
-
-/************************************ Update Shopping Post ************************************/
-const updatePost = async (req: AuthRequest, res: Response): Promise<void> => {
-  // Grab the data from request body (validation déjà faite par le middleware)
+  if (!req.user) throw createError("Utilisateur non authentifié", 401);
   const { title, count, unit, priorityColor } = req.body;
-
-  // Check the ID is valid type
-  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-    throw createError("ID incorrect", 400);
-  }
-
-  if (!req.user) {
-    throw createError("Utilisateur non authentifié", 401);
-  }
-
-  const shoppingDayList = await ShoppingDay.findOne({
-    shoppingList: {
-      $elemMatch: { _id: req.params.id }
-    }
-  });
-
-  if (!shoppingDayList) {
-    throw createError("Liste de courses non trouvée", 404);
-  }
-
-  const shoppingPostIndex = shoppingDayList.shoppingList.findIndex((shoppingItem) => shoppingItem._id && shoppingItem._id.equals(new mongoose.Types.ObjectId(req.params.id)));
-  if (shoppingPostIndex === -1) {
-    throw createError("Article de course non trouvé", 404);
-  }
-
-  const user = await User.findById(req.user._id);
-
-  if (!user) {
-    throw createError("Utilisateur non trouvé", 404);
-  }
-
-  const shoppingPost = shoppingDayList.shoppingList[shoppingPostIndex];
-
-  if (!shoppingPost.user.equals(user._id) && !user.isAdmin) {
-    throw createError("Vous n'êtes pas autorisé à modifier cet article", 403);
-  }
-
-  // Mise a jour en place pour conserver l'_id et la date de creation de l'article
-  shoppingPost.title = title;
-  shoppingPost.count = count;
-  shoppingPost.unit = unit;
-  shoppingPost.priorityColor = priorityColor;
-
-  await shoppingDayList.save();
-  const updatedShoppingDay = await ShoppingDay.findById(shoppingDayList._id);
-  sendUpdated(res, { shoppingPost, shoppingDay: updatedShoppingDay }, `Article "${title}" mis à jour avec succès`);
+  const shoppingPost = { _id: new mongoose.Types.ObjectId(), user: req.user._id, username: req.user.name, title, count, unit, priorityColor };
+  await ShoppingDay.updateOne({ _id: await sharedListId() }, { $push: { shoppingList: shoppingPost } });
+  sendCreated(res, { shoppingPost }, "Article ajouté");
 };
 
-/************************************ Toggle Checked Shopping Post ************************************/
+// Address the embedded item by ID, including items from a legacy basket.
+function itemFilter(req: AuthRequest, checkOnly = false) {
+  if (!req.user) throw createError("Utilisateur non authentifié", 401);
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) throw createError("ID incorrect", 400);
+  const item = { _id: req.params.id, ...(!checkOnly && !req.user.isAdmin && { user: req.user._id }) };
+  return { shoppingList: { $elemMatch: item } };
+}
+
+const deletePost = async (req: AuthRequest, res: Response): Promise<void> => {
+  const result = await ShoppingDay.updateOne(itemFilter(req), { $pull: { shoppingList: { _id: req.params.id } } });
+  if (!result.matchedCount) throw createError("Article introuvable ou suppression non autorisée", 403);
+  sendDeleted(res, "Article supprimé");
+};
+
+const updatePost = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { title, count, unit, priorityColor } = req.body;
+  const result = await ShoppingDay.updateOne(itemFilter(req), { $set: {
+    "shoppingList.$.title": title, "shoppingList.$.count": count,
+    "shoppingList.$.unit": unit ?? "", "shoppingList.$.priorityColor": priorityColor,
+  } });
+  if (!result.matchedCount) throw createError("Article introuvable ou modification non autorisée", 403);
+  sendUpdated(res, undefined, "Article modifié");
+};
+
+export const clearCheckedPosts = async (_req: AuthRequest, res: Response) => {
+  await ShoppingDay.updateMany({ "shoppingList.checked": true }, { $pull: { shoppingList: { checked: true } } });
+  sendDeleted(res, "Articles achetés retirés");
+};
+
 const toggleCheckedPost = async (req: AuthRequest, res: Response): Promise<void> => {
-  // Grab the data from request body (validation déjà faite par le middleware)
-  const { checked } = req.body as { checked: boolean };
-
-  // Check the ID is valid type
-  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-    throw createError("ID incorrect", 400);
-  }
-
-  if (!req.user) {
-    throw createError("Utilisateur non authentifié", 401);
-  }
-
-  const shoppingDayList = await ShoppingDay.findOne({
-    shoppingList: {
-      $elemMatch: { _id: req.params.id }
-    }
-  });
-
-  if (!shoppingDayList) {
-    throw createError("Liste de courses non trouvée", 404);
-  }
-
-  const shoppingPostIndex = shoppingDayList.shoppingList.findIndex((shoppingItem) => shoppingItem._id && shoppingItem._id.equals(new mongoose.Types.ObjectId(req.params.id)));
-  if (shoppingPostIndex === -1) {
-    throw createError("Article de course non trouvé", 404);
-  }
-
-  // Une liste de courses est partagée entre tous les membres du foyer : n'importe quel compte
-  // en écriture peut cocher/décocher un article (contrairement à la modification/suppression,
-  // qui restent réservées à l'auteur ou à un admin).
-  const shoppingPost = shoppingDayList.shoppingList[shoppingPostIndex];
-  shoppingPost.checked = checked;
-
-  await shoppingDayList.save();
-  sendUpdated(
-    res,
-    { shoppingPost, shoppingDay: shoppingDayList },
-    checked ? `"${shoppingPost.title}" coché` : `"${shoppingPost.title}" décoché`
-  );
-};
-
-/************************************ Clear Checked Shopping Posts ************************************/
-const clearCheckedPosts = async (req: AuthRequest, res: Response): Promise<void> => {
-  // Check the ID is valid type
-  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-    throw createError("ID incorrect", 400);
-  }
-
-  const shoppingDayList = await ShoppingDay.findById(req.params.id);
-
-  if (!shoppingDayList) {
-    throw createError("Liste de courses non trouvée", 404);
-  }
-
-  const checkedCount = shoppingDayList.shoppingList.filter((shoppingItem) => shoppingItem.checked).length;
-
-  if (checkedCount === 0) {
-    sendDeleted(res, "Aucun article coché à retirer");
-    return;
-  }
-
-  // Retrait en partant de la fin pour ne pas decaler les index des elements restants
-  for (let index = shoppingDayList.shoppingList.length - 1; index >= 0; index -= 1) {
-    if (shoppingDayList.shoppingList[index].checked) {
-      shoppingDayList.shoppingList.splice(index, 1);
-    }
-  }
-
-  // Meme convention que la suppression d'un article seul : un panier vide est supprimé
-  if (shoppingDayList.shoppingList.length > 0) {
-    await shoppingDayList.save();
-  } else {
-    await shoppingDayList.deleteOne();
-  }
-
-  sendDeleted(res, `${checkedCount} article(s) coché(s) retiré(s) du panier`);
+  const result = await ShoppingDay.updateOne(itemFilter(req, true), { $set: { "shoppingList.$.checked": req.body.checked } });
+  if (!result.matchedCount) throw createError("Article introuvable", 404);
+  sendUpdated(res, undefined, "Article mis à jour");
 };
 
 /************************************ Generation IA de liste de courses ************************************/
@@ -311,14 +85,10 @@ const generateAiShoppingList = async (req: AuthRequest, res: Response): Promise<
 
 export {
   getPosts,
-  addShoppingList,
-  renameShoppingList,
   addPost,
   deletePost,
-  deletePosts,
   updatePost,
   toggleCheckedPost,
-  clearCheckedPosts,
   generateAiShoppingList,
 };
 

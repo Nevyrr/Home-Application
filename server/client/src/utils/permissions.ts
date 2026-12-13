@@ -4,7 +4,7 @@ type UserLike = Pick<User, "isAdmin" | "accessLevel">;
 type ManagedUserLike = Pick<ManagedUser, "isAdmin" | "accessLevel">;
 
 const normalizeAccessLevel = (accessLevel?: UserAccessLevel | string | null): UserAccessLevel =>
-  accessLevel === "readonly" ? "readonly" : "writable";
+  accessLevel === "writable" ? "writable" : "readonly";
 
 export const isUserAdmin = (user: Pick<User, "isAdmin"> | Pick<ManagedUser, "isAdmin">): boolean =>
   user.isAdmin === true || user.isAdmin === "true";

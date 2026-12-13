@@ -29,7 +29,7 @@ class ErrorBoundary extends Component<Props, State> {
         <div className="error-boundary">
           <h1>Quelque chose s'est mal passé.</h1>
           <p>{this.state.error?.message}</p>
-          <button onClick={() => window.location.reload()}>
+          <button className="btn" onClick={() => window.location.reload()}>
             Recharger la page
           </button>
         </div>

@@ -22,7 +22,7 @@ const hashPassword = async (password: string): Promise<string> => {
   return bcrypt.hash(password, salt);
 };
 
-const hashResetToken = (token: string): string => crypto.createHash("sha256").update(token).digest("hex");
+const tokenDigest = (token: string): string => crypto.createHash("sha256").update(token).digest("hex");
 
 // Comparaison a temps constant pour eviter qu'une difference de timing ne laisse deviner
 // le code d'inscription caractere par caractere.
@@ -46,14 +46,14 @@ const createPasswordResetToken = (): { rawToken: string; hashedToken: string; ex
 
   return {
     rawToken,
-    hashedToken: hashResetToken(rawToken),
+    hashedToken: tokenDigest(rawToken),
     expiresAt: new Date(Date.now() + RESET_PASSWORD_TTL_MS),
   };
 };
 
 const buildResetPasswordUrl = (token: string): string => {
   const frontendUrl = env.FRONTEND_URL.replace(/\/$/, "");
-  return `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
+  return `${frontendUrl}/reset-password#token=${encodeURIComponent(token)}`;
 };
 
 const buildAuthResponse = (
@@ -86,11 +86,16 @@ const issueSession = async (
 ): Promise<ReturnType<typeof buildAuthResponse>> => {
   await syncUserAccessState(user);
 
-  const accessToken = createAccessToken(user._id.toString());
-  const refreshToken = createRefreshToken(user._id.toString());
+  const sid = crypto.randomUUID();
+  const accessToken = createAccessToken(user._id.toString(), sid);
+  const refreshToken = createRefreshToken(user._id.toString(), sid);
 
-  user.refreshToken = refreshToken;
-  await user.save();
+  // Only keep the last ten device sessions. Never persist bearer credentials.
+  const result = await User.updateOne({ _id: user._id, password: user.password, email: user.email }, {
+    $push: { sessions: { $each: [{ sid, digest: tokenDigest(refreshToken) }], $slice: -10 } },
+    $unset: { refreshToken: 1 },
+  }, { strict: false });
+  if (!result.matchedCount) throw createError("Veuillez vous reconnecter", 401);
 
   return buildAuthResponse(user, accessToken, refreshToken, message);
 };
@@ -118,6 +123,8 @@ const registerUser = async (req: AuthRequest, res: Response): Promise<void> => {
     throw createError("Code d'inscription invalide", 403);
   }
 
+  if (isBootstrapAdminEmail(email)) throw createError("Adresse réservée", 403);
+
   const nameExist = await User.findOne({ name });
   if (nameExist) {
     throw createError("Ce nom est deja utilise", 409);
@@ -137,7 +144,6 @@ const registerUser = async (req: AuthRequest, res: Response): Promise<void> => {
     receiveEmail: false,
     isAdmin: false,
     accessLevel: "readonly",
-    refreshToken: createRefreshToken("temp"),
   });
 
   const authResponse = await issueSession(user, "Compte cree avec succes");
@@ -193,6 +199,7 @@ const loginWithGoogle = async (req: AuthRequest, res: Response): Promise<void> =
     );
   }
 
+  if (user.googleId && user.googleId !== payload.sub) throw createError("Compte Google invalide", 401);
   if (!user.googleId) {
     user.googleId = payload.sub;
     await user.save();
@@ -221,13 +228,25 @@ const updateUser = async (req: AuthRequest, res: Response): Promise<void> => {
     throw createError("Ce compte est en lecture seule", 403);
   }
 
+  const changingEmail = !!email && email !== req.user.email;
+  if (changingEmail || password) {
+    if (!isSelfUpdate || !req.body.currentPassword) throw createError("Mot de passe actuel requis", 403);
+    if (changingEmail && (isBootstrapAdminEmail(email) || isBootstrapAdminEmail(req.user.email))) {
+      throw createError("Adresse administrateur réservée", 403);
+    }
+    const current = await User.findById(userId);
+    if (!current || !await bcrypt.compare(req.body.currentPassword, current.password)) {
+      throw createError("Mot de passe actuel incorrect", 403);
+    }
+  }
+
   const updateFields: { name?: string; email?: string; password?: string; receiveEmail?: boolean } = {};
 
   if (name) {
     updateFields.name = name;
   }
 
-  if (email) {
+  if (changingEmail) {
     const emailExist = await User.findOne({ email, _id: { $ne: userId } });
     if (emailExist) {
       throw createError("Cet email est deja utilise", 409);
@@ -243,7 +262,14 @@ const updateUser = async (req: AuthRequest, res: Response): Promise<void> => {
     updateFields.receiveEmail = receiveEmail;
   }
 
-  const updatedUser = await User.findByIdAndUpdate(userId, { $set: updateFields }, { new: true });
+  const updatedUser = await User.findOneAndUpdate(
+    { _id: userId, ...(isSelfUpdate && { "sessions.sid": req.sessionId }) },
+    { $set: {
+      ...updateFields,
+      ...((password || changingEmail) && { passwordResetToken: null, passwordResetExpiresAt: null, sessions: [] }),
+    }, ...(changingEmail && { $unset: { googleId: 1 } }) },
+    { returnDocument: "after" }
+  );
 
   if (!updatedUser) {
     throw createError("Utilisateur non trouve", 404);
@@ -305,7 +331,7 @@ const forgotPassword = async (req: AuthRequest, res: Response): Promise<void> =>
 /************************************ Reset Password ************************************/
 const resetPassword = async (req: AuthRequest, res: Response): Promise<void> => {
   const { token, password } = req.body as { token: string; password: string };
-  const hashedToken = hashResetToken(token);
+  const hashedToken = tokenDigest(token);
 
   const user = await User.findOne({
     passwordResetToken: hashedToken,
@@ -316,11 +342,12 @@ const resetPassword = async (req: AuthRequest, res: Response): Promise<void> => 
     throw createError("Le lien de reinitialisation est invalide ou expire", 400);
   }
 
-  user.password = await hashPassword(password);
-  user.refreshToken = null;
-  user.passwordResetToken = null;
-  user.passwordResetExpiresAt = null;
-  await user.save();
+  const result = await User.updateOne({
+    _id: user._id, passwordResetToken: hashedToken, passwordResetExpiresAt: { $gt: new Date() },
+  }, { $set: {
+    password: await hashPassword(password), sessions: [], passwordResetToken: null, passwordResetExpiresAt: null,
+  } });
+  if (!result.matchedCount) throw createError("Lien invalide ou expiré", 400);
 
   sendSuccess(res, undefined, "Mot de passe reinitialise avec succes");
 };
@@ -404,26 +431,20 @@ const refreshToken = async (req: AuthRequest, res: Response): Promise<void> => {
     throw createError("Token de rafraichissement manquant", 401);
   }
 
+  let decoded;
   try {
-    const decoded = verifyToken(token) as { _id: string; type: string };
-
-    if (decoded.type !== "refresh") {
-      throw createError("Type de token invalide", 401);
-    }
-
-    const user = await User.findById(decoded._id);
-    if (!user || user.refreshToken !== token) {
-      throw createError("Token de rafraichissement invalide", 401);
-    }
-
-    const authResponse = await issueSession(user, "Tokens rafraichis avec succes");
-    res.status(200).json(authResponse);
-  } catch (error: any) {
-    if (error.name === "TokenExpiredError") {
-      throw createError("Token de rafraichissement expire", 401);
-    }
-    throw createError("Token de rafraichissement invalide", 401);
+    decoded = verifyToken(token);
+  } catch {
+    throw createError("Session expirée ou invalide", 401);
   }
+  if (decoded.type !== "refresh") throw createError("Session invalide", 401);
+  const { _id, sid } = decoded;
+  const nextToken = createRefreshToken(_id, sid);
+  const user = await User.findOneAndUpdate({
+    _id, sessions: { $elemMatch: { sid, digest: tokenDigest(token) } },
+  }, { $set: { "sessions.$.digest": tokenDigest(nextToken) } }, { returnDocument: "after" });
+  if (!user) throw createError("Session expirée ou invalide", 401);
+  res.json(buildAuthResponse(user, createAccessToken(_id, sid), nextToken, "Session renouvelée"));
 };
 
 /************************************ Verify Token ************************************/
@@ -454,7 +475,7 @@ const logout = async (req: AuthRequest, res: Response): Promise<void> => {
     throw createError("Utilisateur non authentifie", 401);
   }
 
-  await User.findByIdAndUpdate(req.user._id, { refreshToken: null });
+  await User.updateOne({ _id: req.user._id }, { $pull: { sessions: { sid: req.sessionId } } });
 
   sendSuccess(res, undefined, "Deconnexion reussie");
 };
