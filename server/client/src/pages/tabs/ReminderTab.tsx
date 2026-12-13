@@ -43,6 +43,7 @@ const EMPTY_EDITOR: ReminderPostPayload = {
   dueDate: "",
   dueTime: "",
   amount: null,
+  recurrence: "none",
 };
 
 const normalizeDueDate = (dueDate?: string | Date | null): string => {
@@ -67,6 +68,8 @@ const toPayload = (post: ReminderPost): ReminderPostPayload => ({
   dueTime: post.dueTime || "",
   amount: post.amount ?? null,
   sortOrder: post.sortOrder,
+  recurrence: post.recurrence || "none",
+  expectedUpdatedAt: post.updatedAt,
 });
 
 const formatAmount = (amount?: number | null): string | null => {
@@ -76,6 +79,8 @@ const formatAmount = (amount?: number | null): string | null => {
 
   return amount.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 };
+
+const RECURRENCE_LABELS = { none: "Une seule fois", daily: "Chaque jour", weekly: "Chaque semaine", monthly: "Chaque mois" };
 
 const compareByManualOrder = (a: ReminderPost, b: ReminderPost): number => {
   return (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
@@ -138,6 +143,14 @@ const ReminderTaskCardContent = ({ post, canManage, onEdit, onDelete, dragHandle
       </div>
 
       <h3>{post.title}</h3>
+      {post.recurrence && post.recurrence !== "none" && <p className="muted-copy"><i className="fa-solid fa-repeat" aria-hidden="true" /> {RECURRENCE_LABELS[post.recurrence]}</p>}
+      {!!post.completionHistory?.length && <details className="task-history">
+        <summary>{post.completionHistory.length} passage(s) enregistré(s)</summary>
+        <ul>{post.completionHistory.slice(-5).reverse().map((entry, index) => <li key={`${entry.completedAt}-${index}`}>
+          Fait le {new Date(entry.completedAt).toLocaleString("fr-FR")}
+          {entry.dueDate ? ` · prévu le ${formatDueDate(entry.dueDate)}` : ""}
+        </li>)}</ul>
+      </details>}
 
       {post.body ? (
         <p className="reminder-task-body">{post.body}</p>
@@ -617,9 +630,18 @@ const ReminderTab = () => {
                 placeholder="Ex: 45.90"
               />
               <span className="reminder-field-hint">
-                Renseigne un montant et une echeance pour recevoir un email de rappel le jour J (utile pour une facture).
-                Si tu precises aussi une heure, la notification sur le telephone arrive 30 min avant au lieu du matin meme.
+                Toute tâche avec une échéance peut déclencher un rappel, même sans montant.
+                Avec une heure, la notification du téléphone arrive 30 min avant. Les canaux se règlent dans ton profil.
               </span>
+            </label>
+
+            <label className="reminder-field">
+              <span>Répétition</span>
+              <select className="input" disabled={!canWrite} value={editor.recurrence || "none"}
+                onChange={(event) => updateEditor("recurrence", event.target.value as ReminderPostPayload["recurrence"])}>
+                {Object.entries(RECURRENCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+              <span className="reminder-field-hint">Une tâche récurrente terminée revient à faire à sa prochaine échéance. Les échéances déjà passées sont sautées.</span>
             </label>
 
             <button className="btn" onClick={handleSubmit} disabled={!canWrite}>

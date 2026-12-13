@@ -15,6 +15,8 @@ const ReminderTab = lazy(() => import("./pages/tabs/ReminderTab.tsx"));
 const TacoTab = lazy(() => import("./pages/tabs/TacoTab.tsx"));
 const NonoTab = lazy(() => import("./pages/tabs/NonoTab.tsx"));
 const Home = lazy(() => import("./pages/Home.tsx"));
+const House = lazy(() => import("./pages/House.tsx"));
+const Family = lazy(() => import("./pages/Family.tsx"));
 
 const App = () => {
 
@@ -29,6 +31,8 @@ const App = () => {
             <Route path="reminders" element={<ReminderTab />} />
             <Route path="taco" element={<TacoTab />} />
             <Route path="nono" element={<NonoTab />} />
+            <Route path="house" element={<House />} />
+            <Route path="family" element={<Family />} />
           </Route>
 
           <Route element={<GuestRoutes />}>

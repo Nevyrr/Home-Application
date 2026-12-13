@@ -53,6 +53,9 @@
 .topbar-utility { padding-left: 1rem; border-left: 1px solid var(--border); }
 .topbar-utility .topbar-button { padding: 0; }
 .bottom-tab-bar { display: none; }
+.sync-indicator { display: inline-flex; align-items: center; justify-content: center; width: 2rem; color: var(--text-muted); }
+.sync-live { color: var(--success); }
+.sync-offline { color: var(--warning); }
 @media (min-width: 901px) and (max-width: 1100px) {
   .topbar-nav { gap: 1rem; padding-inline: 0.9rem; }
   .topbar-button { padding-inline: 0.65rem; }

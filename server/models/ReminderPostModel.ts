@@ -47,6 +47,12 @@ const ReminderPostSchema = new Schema<IReminderPost>({
         type: Date,
         default: null,
     },
+    recurrence: { type: String, enum: ["none", "daily", "weekly", "monthly"], default: "none" },
+    recurrenceDay: { type: Number, min: 1, max: 31, default: null },
+    completionHistory: {
+      type: [{ _id: false, completedAt: { type: Date, required: true }, dueDate: { type: Date, default: null } }],
+      default: [],
+    },
     sortOrder: {
         type: Number,
         required: true,

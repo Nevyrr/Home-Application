@@ -8,6 +8,8 @@ import { useTheme } from "../../contexts/ThemeContext.tsx";
 import { useErrorHandler } from "../../hooks/index.ts";
 import { ManagedUser, UserRole } from "../../types/index.ts";
 import { canUserWrite, getUserRole, getUserRoleLabel, isUserAdmin } from "../../utils/permissions.ts";
+import { Capacitor } from "@capacitor/core";
+import { useDeviceNotifications } from "../../hooks/useDeviceNotifications.ts";
 
 interface ProfileStats {
   shoppingLists: number;
@@ -27,6 +29,8 @@ const getBooleanFromString = (bool: string | null): boolean => bool === "true";
 
 const Dashboard = () => {
   const { user, setUser } = useApp();
+  const deviceNotifications = useDeviceNotifications(user.id);
+  const [deviceBusy, setDeviceBusy] = useState(false);
   const { theme } = useTheme();
   const { error, success, setError, setSuccess, handleAsyncOperation } = useErrorHandler();
   const [profileForm, setProfileForm] = useState({
@@ -211,7 +215,7 @@ const Dashboard = () => {
     try {
       await handleAsyncOperation(async () => {
         await updateUser({ receiveEmail: nextValue });
-      }, nextValue ? "Notifications activees" : "Notifications desactivees");
+      }, nextValue ? "Rappels par email activés" : "Rappels par email désactivés");
     } catch {
       setUser(previousUser);
     } finally {
@@ -304,7 +308,7 @@ const Dashboard = () => {
               </div>
               <label className={`profile-summary-card profile-toggle-card ${!canWrite ? "is-disabled" : ""}`}>
                 <div className="profile-toggle-copy">
-                  <span className="profile-summary-label">Notifications</span>
+                  <span className="profile-summary-label">Rappels par email</span>
                   <strong className="profile-summary-value">
                     {notificationsEnabled ? "Activees" : "Desactivees"}
                   </strong>
@@ -317,6 +321,17 @@ const Dashboard = () => {
                   onChange={handleCheckboxMailChange}
                 />
               </label>
+              {Capacitor.isNativePlatform() && <label className="profile-summary-card">
+                <span className="profile-summary-label">Notifications sur ce téléphone</span>
+                <input type="checkbox" className="checkbox-theme" checked={deviceNotifications.enabled} disabled={deviceBusy}
+                  onChange={async (event) => {
+                    const value = event.target.checked;
+                    setDeviceBusy(true);
+                    try { await deviceNotifications.setEnabled(value); setSuccess(value ? "Notifications du téléphone activées" : "Notifications du téléphone désactivées"); }
+                    catch (error) { setError(error instanceof Error ? error.message : "Activation impossible"); }
+                    finally { setDeviceBusy(false); }
+                  }} />
+              </label>}
             </div>
 
             <form className="profile-form" onSubmit={handleProfileSubmit}>

@@ -10,6 +10,8 @@ export interface ReminderPostPayload {
   dueTime?: string;
   amount?: number | null;
   sortOrder?: number;
+  recurrence?: "none" | "daily" | "weekly" | "monthly";
+  expectedUpdatedAt?: string;
 }
 
 interface ApiResponse extends ApiEnvelope<{ posts?: ReminderPost[]; post?: ReminderPost }> {
@@ -105,4 +107,15 @@ const reorderPosts = async (orderedIds: string[]): Promise<ApiResponse> => {
   };
 };
 
-export { getPosts, createPost, deletePost, updatePost, reorderPosts };
+const actOnPost = async (post: ReminderPost, action: "complete" | "postpone"): Promise<ReminderPost> => {
+  const res = await fetchWithAuth(`/api/reminder-posts/${post._id}/action`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, expectedUpdatedAt: post.updatedAt }),
+  });
+  const data = await readApiResponse<ApiResponse>(res, "Impossible de modifier la tâche");
+  const updated = data.data?.post || data.post;
+  if (!updated) throw new Error("Réponse de tâche incomplète");
+  return updated;
+};
+
+export { getPosts, createPost, deletePost, updatePost, reorderPosts, actOnPost };

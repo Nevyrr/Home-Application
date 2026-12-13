@@ -58,6 +58,8 @@ export interface ReminderPost {
   dueTime?: string | null;
   amount?: number | null;
   sortOrder: number;
+  recurrence?: "none" | "daily" | "weekly" | "monthly";
+  completionHistory?: Array<{ completedAt: string; dueDate: string | null }>;
   createdAt?: string;
   updatedAt?: string;
 }

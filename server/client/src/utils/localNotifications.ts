@@ -62,7 +62,8 @@ const buildUpcomingReminder = (
     return null;
   }
 
-  return { id, title, body, at: atTime(parsedDate, hour, minute) };
+  const at = atTime(parsedDate, hour, minute);
+  return at.getTime() > Date.now() ? { id, title, body, at } : null;
 };
 
 export const buildTacoReminders = (
@@ -139,7 +140,7 @@ export const buildReminderPostReminders = (posts: ReminderPost[]): ScheduledRemi
   const now = new Date();
 
   const reminders = posts.map((post) => {
-    if (post.status === "done" || post.amount == null || !post.dueDate) {
+    if (post.status === "done" || !post.dueDate) {
       return null;
     }
 
@@ -177,6 +178,8 @@ export const buildReminderPostReminders = (posts: ReminderPost[]): ScheduledRemi
       return null;
     }
 
+    const morning = atTime(dueDate, 8, 0);
+    if (morning.getTime() <= now.getTime()) return null;
     return {
       id,
       title: `Echeance : ${post.title}`,
@@ -186,7 +189,7 @@ export const buildReminderPostReminders = (posts: ReminderPost[]): ScheduledRemi
       ]
         .filter(Boolean)
         .join("\n"),
-      at: atTime(dueDate, 8, 0),
+      at: morning,
     };
   });
 
@@ -232,7 +235,7 @@ export const rescheduleReminders = async (
   reminders: ScheduledReminder[],
   isManagedId: (id: number) => boolean
 ): Promise<void> => {
-  const granted = await requestNotificationPermission();
+  const granted = (await LocalNotifications.checkPermissions()).display === "granted";
 
   if (!granted) {
     return;

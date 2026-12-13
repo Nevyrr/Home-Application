@@ -53,6 +53,9 @@ export interface IReminderPost extends Document {
   amount?: number | null;
   dueDateNotifiedAt?: Date | null;
   sortOrder: number;
+  recurrence?: "none" | "daily" | "weekly" | "monthly";
+  recurrenceDay?: number | null;
+  completionHistory?: Array<{ completedAt: Date; dueDate: Date | null }>;
   createdAt?: Date;
   updatedAt?: Date;
 }

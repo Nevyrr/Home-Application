@@ -1,26 +1,35 @@
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import Icon from "../components/Icon.tsx";
 import ThemeToggle from "../components/ThemeToggle.tsx";
 import { useAuth, useReminderNotifications } from "../hooks/index.ts";
 import "../style/topbar.css";
+import { useHouseholdSync } from "../hooks/useHouseholdSync.ts";
 
 const NAV_ITEMS = [
   { path: "/", icon: "fa-house", label: "Accueil" },
   { path: "/shopping", icon: "fa-cart-shopping", label: "Courses" },
   { path: "/reminders", icon: "fa-list-check", label: "Tâches" },
-  { path: "/taco", icon: "fa-dog", label: "Taco" },
-  { path: "/nono", icon: "fa-baby", label: "Nono" },
+  { path: "/house", icon: "fa-lightbulb", label: "Maison" },
+  { path: "/family", icon: "fa-heart", label: "Famille" },
 ];
 
 const Layout = () => {
   const { pathname } = useLocation();
   const { user, logout } = useAuth();
 
-  useReminderNotifications(!!user.email && user.receiveEmail === "true");
+  const { status, ready } = useHouseholdSync();
+  const [, updateDevicePreference] = useState(0);
+  useEffect(() => {
+    const refresh = () => updateDevicePreference((value) => value + 1);
+    window.addEventListener("device-notifications-changed", refresh);
+    return () => window.removeEventListener("device-notifications-changed", refresh);
+  }, []);
+  const deviceEnabled = !!user.id && localStorage.getItem(`device-notifications:${user.id}`) === "true";
+  useReminderNotifications(!!user.email && deviceEnabled, ready);
 
   const isSelected = (path: string): boolean => {
-    return pathname === path;
+    return pathname === path || (path === "/family" && ["/taco", "/nono"].includes(pathname));
   };
 
   return (
@@ -48,6 +57,10 @@ const Layout = () => {
             </div>
 
             <div className="topbar-utility">
+              {user.email && <span className={`sync-indicator sync-${status}`} role="status" title={status === "live" ? "Foyer synchronisé" : status === "offline" ? "Connexion interrompue, reconnexion automatique" : "Connexion au foyer…"}>
+                <i className={`fa-solid ${status === "live" ? "fa-cloud-arrow-down" : status === "offline" ? "fa-triangle-exclamation" : "fa-spinner fa-spin"}`} aria-hidden="true" />
+                <span className="sr-only">{status === "live" ? "Foyer synchronisé" : status === "offline" ? "Synchronisation interrompue" : "Connexion au foyer"}</span>
+              </span>}
               <ThemeToggle className="topbar-button topbar-theme-toggle" />
 
               {user.email ? (

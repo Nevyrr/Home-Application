@@ -18,6 +18,8 @@ import { errorHandler } from "./middlewares/errorHandler.js";
 import { serveClient } from "./utils/serveClient.js";
 import { configureTrustProxy } from "./utils/proxy.js";
 import { isEmailConfigured, verifyEmailTransport } from "./config/nodeMailConfig.js";
+import auth from "./middlewares/auth.js";
+import { householdEvents, announceHouseholdChanges } from "./utils/householdEvents.js";
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
@@ -63,6 +65,7 @@ app.use(
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
+  skip: (req) => req.method === "GET",
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => {
@@ -77,7 +80,16 @@ const limiter = rateLimit({
   },
 });
 
-app.use("/api/", limiter);
+// Shared screens refresh after household events; reads get their own budget so they
+// cannot consume the existing write/login budget during a shopping trip.
+const readLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  skip: (req) => req.method !== "GET",
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use("/api/", readLimiter, limiter);
 
 app.use((req, res, next) => {
   if (shouldSkipBodyParsing(req)) {
@@ -95,6 +107,8 @@ app.use((req, res, next) => {
   urlEncodedParser(req, res, next);
 });
 
+app.get("/api/household/events", auth, householdEvents);
+app.use(announceHouseholdChanges);
 app.use("/api/shopping-posts", ShoppingPostsRoutes);
 app.use("/api/reminder-posts", ReminderPostsRoutes);
 app.use("/api/taco", TacoRoutes);

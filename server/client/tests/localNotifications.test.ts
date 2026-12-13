@@ -56,3 +56,20 @@ test("care and task reminders remain available after removing the calendar", asy
   assert.deepEqual(pendingIds, [201, tasks[0].id]);
   assert.deepEqual(scheduledIds, [101, 102, 103]);
 });
+
+test("ordinary tasks without an amount also schedule notifications", () => {
+  const reminders = buildReminderPostReminders([{
+    _id: "chores", user: "user", username: "Test", title: "Poubelles", body: "",
+    priorityColor: 0, status: "todo", amount: null, dueDate: "2090-09-17", sortOrder: 0,
+  }]);
+  assert.equal(reminders.length, 1);
+  assert.match(reminders[0].title, /Poubelles/);
+});
+
+test("completed and past tasks never schedule a notification", () => {
+  const base = { _id: "task", user: "user", username: "Test", title: "Filtre", body: "", priorityColor: 0, sortOrder: 0 };
+  assert.deepEqual(buildReminderPostReminders([
+    { ...base, status: "done", dueDate: "2090-09-17" },
+    { ...base, status: "todo", dueDate: "2000-01-01" },
+  ]), []);
+});

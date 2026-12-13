@@ -1,14 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, OverviewHero } from "../components/index.ts";
+import { Alert, OverviewHero, Success } from "../components/index.ts";
+import HomeQuickAdd from "../components/HomeQuickAdd.tsx";
 import { getNonoData } from "../controllers/NonoController.ts";
-import { getPosts as getReminderPosts } from "../controllers/ReminderPostsController.ts";
+import { getPosts as getReminderPosts, actOnPost } from "../controllers/ReminderPostsController.ts";
 import { getPosts as getShoppingPosts } from "../controllers/ShoppingPostsController.ts";
 import { getTacoData } from "../controllers/TacoController.ts";
 import { useApp } from "../contexts/AppContext.tsx";
 import type { ReminderPost } from "../types/index.ts";
 import { parseStoredDate, startOfDay } from "../utils/dateUtils.ts";
 import "../style/home.css";
+import { canUserWrite, isUserAdmin } from "../utils/permissions.ts";
+
+const DEFAULT_PANELS = ["tasks", "care", "shopping", "house"] as const;
+const PANEL_LABELS = { tasks: "À faire", care: "Échéances de la famille", shopping: "Courses", house: "Maison" };
+type PanelId = typeof DEFAULT_PANELS[number];
+const loadPanels = (userId: string | null): Array<{ id: PanelId; visible: boolean }> => {
+  try {
+    const stored = JSON.parse(localStorage.getItem(`home-panels:${userId}`) || "null");
+    if (Array.isArray(stored) && stored.length === DEFAULT_PANELS.length && new Set(stored.map((item) => item?.id)).size === DEFAULT_PANELS.length && stored.every((item) => DEFAULT_PANELS.includes(item?.id) && typeof item.visible === "boolean")) return stored;
+  } catch { /* Use defaults if this device's preferences are unavailable. */ }
+  return DEFAULT_PANELS.map((id) => ({ id, visible: true }));
+};
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
@@ -59,6 +72,24 @@ const Home = () => {
   } = useApp();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [busyTask, setBusyTask] = useState<string | null>(null);
+  const [panels, setPanels] = useState(() => loadPanels(user.id));
+  useEffect(() => {
+    try { localStorage.setItem(`home-panels:${user.id}`, JSON.stringify(panels)); } catch { /* Optional device preference. */ }
+  }, [panels, user.id]);
+  const panelStyle = (id: PanelId) => ({ order: panels.findIndex((panel) => panel.id === id), display: panels.find((panel) => panel.id === id)?.visible ? undefined : "none" });
+  const taskAction = async (post: ReminderPost, action: "complete" | "postpone") => {
+    if (busyTask) return;
+    setBusyTask(post._id);
+    try {
+      const updated = await actOnPost(post, action);
+      setReminderPosts((posts) => posts.map((item) => item._id === updated._id ? updated : item));
+      setSuccess(action === "postpone" ? "Tâche reportée à demain" : updated.status === "todo" ? "Passage enregistré, prochaine échéance planifiée" : "Tâche terminée");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Modification impossible");
+    } finally { setBusyTask(null); }
+  };
 
   useEffect(() => {
     let active = true;
@@ -157,6 +188,7 @@ const Home = () => {
   return (
     <section className="card home-shell">
       {error && <Alert msg={error} setMsg={setError} />}
+      {success && <Success msg={success} setMsg={setSuccess} />}
 
       <OverviewHero
         eyebrow={formatLongDate(today)}
@@ -166,6 +198,15 @@ const Home = () => {
         stats={heroStats}
         className="home-hero"
       />
+      <HomeQuickAdd />
+      <details className="home-personalize">
+        <summary>Personnaliser mon accueil</summary>
+        <p>Choisis les cartes et leur ordre sur cet appareil.</p>
+        {panels.map((panel, index) => <div key={panel.id} className="home-preference-row">
+          <label><input type="checkbox" checked={panel.visible} onChange={(event) => setPanels((items) => items.map((item) => item.id === panel.id ? { ...item, visible: event.target.checked } : item))} /> {PANEL_LABELS[panel.id]}</label>
+          <button type="button" className="ghost-button" disabled={index === 0} aria-label={`Monter ${PANEL_LABELS[panel.id]}`} onClick={() => setPanels((items) => { const next = [...items]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })}>↑ Monter</button>
+        </div>)}
+      </details>
 
       {loading ? (
         <div className="home-loading" role="status">
@@ -174,7 +215,7 @@ const Home = () => {
         </div>
       ) : (
         <div className="home-grid">
-          <section className="home-panel home-panel-tasks">
+          <section className="home-panel home-panel-tasks" style={panelStyle("tasks")}>
             <div className="home-panel-head">
               <div>
                 <p className="eyebrow">Aujourd’hui</p>
@@ -195,6 +236,10 @@ const Home = () => {
                         <span>{formatRelativeDate(dueDate)}{post.dueTime ? ` · ${post.dueTime}` : ""}</span>
                       </div>
                       <span className="home-item-meta">{priorityLabels[post.priorityColor] || priorityLabels[0]}</span>
+                      {canUserWrite(user) && (post.user === user.id || isUserAdmin(user)) && <div className="home-task-actions">
+                        <button className="ghost-button" disabled={!!busyTask} aria-label={`Terminer ${post.title}`} onClick={() => void taskAction(post, "complete")}><i className="fa-solid fa-check" aria-hidden="true" /> Fait</button>
+                        <button className="ghost-button" disabled={!!busyTask} aria-label={`Reporter ${post.title} à demain`} onClick={() => void taskAction(post, "postpone")}>Demain</button>
+                      </div>}
                     </li>
                   );
                 })}
@@ -204,7 +249,7 @@ const Home = () => {
             )}
           </section>
 
-          <section className="home-panel">
+          <section className="home-panel" style={panelStyle("care")}>
             <div className="home-panel-head">
               <div>
                 <p className="eyebrow">Santé</p>
@@ -234,7 +279,7 @@ const Home = () => {
             )}
           </section>
 
-          <section className="home-panel home-panel-shopping">
+          <section className="home-panel home-panel-shopping" style={panelStyle("shopping")}>
             <div className="home-panel-head">
               <div>
                 <p className="eyebrow">À acheter</p>
@@ -258,6 +303,11 @@ const Home = () => {
             ) : (
               <div className="home-empty"><i className="fa-solid fa-basket-shopping"></i><p>La liste de courses est vide.</p></div>
             )}
+          </section>
+          <section className="home-panel home-house-preview" style={panelStyle("house")}>
+            <div className="home-panel-head"><div><p className="eyebrow">Chez nous</p><h2>Maison</h2></div><Link to="/house" className="home-panel-link">Ouvrir la maison</Link></div>
+            <p>Retrouve les tâches d’entretien et prépare tes futurs objets connectés.</p>
+            <span className="home-date-pill">Aucun objet connecté configuré</span>
           </section>
         </div>
       )}

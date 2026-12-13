@@ -59,16 +59,25 @@ export const adminUserRoleSchema = z.object({
  * Schema de validation pour les rappels
  */
 export const reminderPostSchema = z.object({
-  title: z.string().min(1, "Le titre est requis"),
+  title: z.string().trim().min(1, "Le titre est requis").max(200),
   body: z.string().optional().default(""),
   priorityColor: z.number().int().min(0).max(3, "Couleur de priorite invalide").default(0),
   status: z.enum(["todo", "doing", "done"]).default("todo"),
-  dueDate: z.union([z.string(), z.literal("")]).optional(),
+  dueDate: z.union([z.iso.date(), z.literal("")]).optional(),
   dueTime: z
     .union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure invalide"), z.literal(""), z.null()])
     .optional(),
   amount: z.union([z.number().nonnegative("Le montant doit etre positif"), z.null()]).optional(),
   sortOrder: z.number().int().min(0).optional(),
+  recurrence: z.enum(["none", "daily", "weekly", "monthly"]).default("none"),
+  expectedUpdatedAt: z.iso.datetime().optional(),
+}).refine((value) => value.recurrence === "none" || !!value.dueDate, {
+  message: "Choisis une échéance pour une tâche récurrente", path: ["dueDate"],
+});
+
+export const reminderActionSchema = z.object({
+  action: z.enum(["complete", "postpone"]),
+  expectedUpdatedAt: z.iso.datetime(),
 });
 
 export const reminderReorderSchema = z.object({
