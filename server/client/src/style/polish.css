@@ -2,11 +2,8 @@
    Assistant IA courses (description libre -> liste structuree)
    ========================= */
 .ai-assistant {
-  display: grid;
-  gap: 0.85rem;
-  border-radius: 1.5rem;
-  padding: 1.1rem 1.25rem;
-  margin-top: 0.9rem;
+  border-radius: var(--radius-md);
+  padding: .1rem .8rem;
   background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 8%, transparent), color-mix(in srgb, var(--secondary) 6%, transparent));
   border: 1px solid var(--border);
   box-shadow: var(--shadow-xs);
@@ -16,33 +13,8 @@
   background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 10%, transparent), color-mix(in srgb, var(--secondary) 8%, transparent));
 }
 
-.ai-assistant-head {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-}
-
-.ai-assistant-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  flex-shrink: 0;
-  border-radius: 0.9rem;
-  background: linear-gradient(135deg, var(--primary), var(--secondary));
-  color: #ffffff;
-  font-size: 0.9rem;
-}
-
-.ai-assistant-title {
-  margin: 0;
-  color: var(--text-heading);
-  font-size: 1.02rem;
-  font-weight: 800;
-}
-
 .ai-assistant-form {
+  margin-block: .4rem .8rem;
   display: flex;
   gap: 0.75rem;
   align-items: flex-start;
@@ -252,14 +224,6 @@
   flex-shrink: 0;
 }
 
-.reminder-field span.reminder-field-hint {
-  margin-top: 0.4rem;
-  margin-bottom: 0;
-  font-size: 0.78rem;
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
 /* =========================
    Page 404
    ========================= */
@@ -323,6 +287,90 @@
   box-shadow: var(--shadow-sm);
 }
 
+.app-main { padding-inline: var(--page-gutter); }
+.app-main .card { padding: clamp(.8rem, 2.2vw, 2rem); }
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
+  .app-main { padding-top: 1rem; }
+  .app-main .card { padding: 1.25rem; }
+}
+.app-main .title { text-wrap: balance; overflow-wrap: anywhere; }
+.app-main :is(.input, .btn, .ghost-button) { min-width: 0; }
+.app-main .eyebrow { font-size: .75rem; font-weight: 650; letter-spacing: .09em; }
+.app-main .reminder-title { margin: 0; text-align: left; }
+/* The task lists share the viewport with navigation and their own controls. */
+#root:has(.reminder-card-shell, .shopping-board-shell) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+}
+
+body:has(.reminder-card-shell, .shopping-board-shell) { min-height: 0; }
+
+.app-main:has(.reminder-card-shell, .shopping-board-shell) {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding-bottom: 1rem;
+}
+
+.page-transition:has(.reminder-card-shell, .shopping-board-shell), .reminder-card-shell, .shopping-board-shell { height: 100%; }
+.reminder-card-shell, .shopping-board-shell { display: flex; flex-direction: column; }
+
+@media (max-width: 900px) {
+  .app-main:has(.reminder-card-shell, .shopping-board-shell) {
+    padding-block: .75rem calc(6rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+@media (max-height: 600px) {
+  .reminder-card-shell .reminder-order-hint { display: none; }
+  .app-main .reminder-card-shell { padding: .5rem; gap: .25rem; }
+  .app-main .reminder-title { font-size: 1.2rem; }
+  .reminder-card-shell .reminder-pager { margin-top: 0; }
+}
+
+@media (max-height: 480px) {
+  .app-main .reminder-title { display: none; }
+  .app-main .reminder-card-shell { padding: 0; }
+  .reminder-card-shell .reminder-column { gap: .2rem; padding: .25rem; }
+  .reminder-card-shell .reminder-column-count { padding-block: .1rem; }
+}
+
+.item-dialog {
+  margin: auto;
+  width: min(36rem, 94vw);
+  max-height: 90dvh;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text-main);
+  box-shadow: var(--shadow-lg);
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.item-dialog::backdrop { background: rgb(15 23 42 / .48); }
+.item-dialog header, .item-dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.item-dialog footer { margin-top: 1.25rem; }
+.item-dialog footer button { width: auto; flex: 1; padding-inline: .5rem; }
+.item-dialog button { margin: 0; min-height: 2.75rem; }
+.item-dialog h2 { font-size: 1.4rem; font-weight: 800; line-height: 1.35; color: var(--text-heading); }
+.item-dialog h3, .reminder-editor label { display: block; margin: 1rem 0 .4rem; font-weight: 700; }
+.reminder-editor .input { margin: .35rem 0 0; max-width: none; width: 100%; font-size: 1rem; font-weight: 450; }
+.reminder-editor textarea { resize: vertical; }
+.reminder-task-body { white-space: pre-wrap; }
+.item-dialog .reminder-task-meta { margin-top: 1rem; }
+.item-dialog [role="alert"] { color: var(--danger); margin-top: .75rem; }
+
 .eyebrow {
   font-family: var(--code-font);
   color: var(--text-link);
@@ -343,19 +391,14 @@ select:focus {
 }
 
 .btn,
-.button,
-.shopping-board-create,
-.shopping-quick-submit,
-.ai-assistant-badge {
+.button {
   background: var(--btn-bg);
   color: #fff;
   border-radius: var(--radius-sm);
 }
 
 .btn:hover,
-.button:hover,
-.shopping-board-create:hover,
-.shopping-quick-submit:hover {
+.button:hover {
   background: var(--btn-hover-bg);
 }
 
@@ -370,7 +413,6 @@ select:focus {
 
 .nono-hero,
 [data-theme="dark"] .nono-hero,
-.reminder-hero,
 .profile-hero,
 [data-theme="dark"] .profile-hero {
   background: linear-gradient(120deg, color-mix(in srgb, var(--primary) 8%, var(--bg-panel)), var(--bg-panel));
@@ -393,6 +435,32 @@ select:focus {
 .nono-stat-value {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
+}
+
+.app-main .nono-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.2rem;
+  padding: clamp(1rem, 1.8vw, 1.65rem);
+}
+.nono-heading-title, .nono-stat { min-width: 0; overflow-wrap: anywhere; }
+.app-main .nono-stats { grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; }
+.app-main .nono-stat { padding: 1rem; }
+.app-main .nono-stat-label { font-size: .74rem; letter-spacing: .055em; }
+.app-main .nono-stat-value { font-size: clamp(1.1rem, 1.5vw, 1.5rem); line-height: 1.25; }
+.app-main .nono-stat-note { font-size: .85rem; line-height: 1.4; }
+@media (min-width: 1100px) {
+  .app-main .nono-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; }
+}
+@media (max-width: 640px) {
+  .app-main .nono-stats { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .55rem; }
+  .app-main .nono-stat { padding: .8rem; }
+  .app-main .nono-stat:last-child { grid-column: 1 / -1; }
+  .app-main .nono-stat-label { margin-bottom: .3rem; }
+  .app-main .nono-stat-note { font-size: .8rem; }
+  .app-main .nono-hero { gap: .9rem; padding: .85rem; }
+  .app-main .nono-hero-heading-row { flex-wrap: nowrap; }
+  .app-main .nono-title { font-size: 1.6rem; }
 }
 
 .auth-shell {
@@ -445,53 +513,32 @@ select:focus {
 }
 
 @media (max-width: 600px) {
-  .nono-card-grid,
-  .nono-tracker-panel-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-  }
-
-  .nono-tracker-panel-main {
-    font-size: 1rem;
-  }
-
-  .nono-tracker-panel-main .nono-field span,
-  .nono-card-grid .nono-field span,
-  .nono-tracker-panel-main .nono-history-empty {
-    font-size: 0.8rem;
-    line-height: 1.5;
-  }
-
-  .nono-tracker-panel-main .nono-field .input,
-  .nono-card-grid .compact-date-input,
-  .nono-card-grid .compact-native-date-input {
-    min-height: 2.75rem;
-    padding: 0.65rem 0.75rem;
-    font-size: 1rem;
-  }
-
-  .nono-tracker-panel-main .nono-submit {
-    min-height: 2.75rem;
-    font-size: 0.9rem;
-  }
-
-  .nono-card-grid .nono-schedule-head h3,
-  .nono-tracker-panel-chart .nono-schedule-head h3 {
-    font-size: 1rem;
-    line-height: 1.4;
-  }
-
-  .nono-tracker-panel-chart {
-    border-left: 0;
-    border-top: 1px solid var(--border);
-    padding: 1rem 0 0;
-  }
-
-  .nono-tracker-panel-chart .nono-schedule-head > div {
-    text-align: left;
-  }
-
   .auth-shell {
     margin-top: 0.5rem;
   }
 }
+
+.board-heading { display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap; }
+.app-main .board-heading .title { margin: 0; text-align: left; font-size: clamp(1.3rem, 3vw, 2rem); }
+.board-heading > span { font-size: .85rem; color: var(--text-muted); }
+.mine-filter[aria-pressed="true"] { background: var(--btn-bg); color: white; }
+.mine-filter.ghost-button { padding: .55rem .7rem; font-size: .84rem; margin: 0; }
+.task-options, .item-dialog .quantity-input-row { display: grid; gap: .6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.task-options label, .item-dialog .quantity-input-row .input { min-width: 0; max-width: 100%; width: 100%; }
+.task-options .input { padding-inline: .5rem; }
+.item-dialog legend { font-weight: 700; }
+.item-dialog fieldset { margin-top: 1rem; }
+@media (max-width: 420px) {
+  .task-options { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .mine-filter.ghost-button { padding: .45rem; font-size: .78rem; }
+}
+@media (max-height: 480px) {
+  .reminder-card-shell .board-heading { position: absolute; right: 0; z-index: 1; }
+  .reminder-card-shell .reminder-column-head { justify-content: flex-start; }
+}
+
+.task-priority { color: var(--text-link); }
+.task-priority[data-level="1"] { color: var(--text-muted); }
+.task-priority[data-level="2"] { color: #b66a12; }
+.task-priority[data-level="3"], .home-item-copy strong .task-priority { color: var(--danger); }
+.reminder-task-title .task-priority { font-size: .75em; margin-right: .25rem; }

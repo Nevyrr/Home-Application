@@ -1,7 +1,7 @@
-@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap");
-
 :root {
-  --main-font: "Manrope", "Segoe UI", sans-serif;
+  --page-width: 84rem;
+  --page-gutter: clamp(.75rem, 2.4vw, 1.5rem);
+  --main-font: "Manrope Variable", "Segoe UI", sans-serif;
   --display-font: var(--main-font);
   --code-font: "SF Mono", "Fira Code", monospace;
 
@@ -41,7 +41,7 @@
   --text-main: #0a192f;
   --text-heading: #111827;
   --text-subheading: #374151;
-  --text-muted: #6b7280;
+  --text-muted: #596781;
   color-scheme: light;
 }
 
@@ -97,6 +97,27 @@
 
 html {
   min-height: 100%;
+  scroll-padding-block: 7rem 2rem;
+}
+
+@media (max-width: 900px) {
+  html { scroll-padding-block: 6rem 7rem; }
+}
+
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
+  html { font-size: 93.75%; }
+}
+
+/* Reserve distance scaling for large displays without a pointing device. */
+@media (min-width: 1600px) and (pointer: none) and (hover: none) {
+  html { font-size: clamp(112.5%, 1.12vw, 250%); }
+}
+
+@media (min-width: 1600px) and (pointer: none), (forced-colors: active) {
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: .18rem solid var(--text-link) !important;
+    outline-offset: .2rem;
+  }
 }
 
 body {

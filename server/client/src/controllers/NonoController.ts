@@ -69,8 +69,8 @@ const getNonoData = async (): Promise<Nono> => {
 const updateBirthDate = async (date: string): Promise<ApiResponse> =>
   postNonoUpdate("/api/nono/birth/date", { date }, "Impossible de mettre a jour la date de naissance");
 
-const updateCheckupDate = async (date: string): Promise<ApiResponse> =>
-  postNonoUpdate("/api/nono/checkup/date", { date }, "Impossible de mettre a jour la date du rendez-vous");
+const updateCheckupDate = async (date: string, time?: string): Promise<ApiResponse> =>
+  postNonoUpdate("/api/nono/checkup/date", { date, time: time ?? "" }, "Impossible de mettre a jour la date du rendez-vous");
 
 const updateVaccineDate = async (date: string): Promise<ApiResponse> =>
   postNonoUpdate("/api/nono/vaccine/date", { date }, "Impossible de mettre a jour la date du vaccin");

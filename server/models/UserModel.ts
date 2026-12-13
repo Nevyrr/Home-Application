@@ -47,9 +47,10 @@ const UserSchema = new Schema<IUser>(
       type: Date,
       default: null,
     },
-    refreshToken: {
-      type: String,
-      default: null
+    sessions: {
+      type: [{ _id: false, sid: { type: String, required: true }, digest: { type: String, required: true } }],
+      default: [],
+      select: false,
     }
   },
   { timestamps: true }

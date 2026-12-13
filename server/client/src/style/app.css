@@ -12,95 +12,6 @@
     /* =========================
        🎨 Navigation
        ========================= */
-    .nav-link {
-        @apply rounded-xl transition-all duration-300 relative;
-        width: 3.5rem;
-        height: 3.5rem;
-        min-width: 3.5rem;
-        min-height: 3.5rem;
-        background-color: transparent;
-        color: var(--text-main) !important;
-        border: 2px solid transparent;
-        font-size: 1.5rem !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        text-decoration: none;
-        z-index: 1;
-        line-height: 1;
-    }
-
-    /* Assurer que les icônes FontAwesome sont visibles */
-    .nav-link.fa-solid::before {
-        font-family: "Font Awesome 6 Free" !important;
-        font-weight: 900 !important;
-        font-size: 1.5rem !important;
-        display: inline-block !important;
-        z-index: 2 !important;
-        position: relative !important;
-    }
-
-    /* Effet de halo au hover - utiliser ::after au lieu de ::before */
-    .nav-link::after {
-        content: '';
-        position: absolute;
-        inset: -0.5rem;
-        border-radius: 1rem;
-        background-color: transparent;
-        transition: all 0.3s ease;
-        z-index: -1;
-        pointer-events: none;
-    }
-
-    .nav-link:hover {
-        background-color: var(--hover);
-        border-color: var(--border);
-        transform: translateY(-2px) scale(1.05);
-        box-shadow: var(--shadow-md);
-        color: var(--text-link);
-    }
-
-    .nav-link:hover::after {
-        background-color: var(--hover);
-        opacity: 0.3;
-    }
-
-    .nav-link:active {
-        transform: translateY(0) scale(1);
-        box-shadow: var(--shadow-sm);
-    }
-
-    .nav-link.selected {
-        background-color: var(--primary);
-        color: white !important;
-        border-color: var(--btn-border);
-        box-shadow: var(--shadow-md);
-        transform: translateY(-1px);
-        animation: pulse-selected 2s ease-in-out infinite;
-    }
-
-    @keyframes pulse-selected {
-        0%, 100% {
-            box-shadow: var(--shadow-md);
-        }
-        50% {
-            box-shadow: var(--shadow-lg), 0 0 0 4px rgba(79, 70, 229, 0.1);
-        }
-    }
-
-    [data-theme="dark"] .nav-link.selected {
-        animation: pulse-selected-dark 2s ease-in-out infinite;
-    }
-
-    @keyframes pulse-selected-dark {
-        0%, 100% {
-            box-shadow: var(--shadow-md);
-        }
-        50% {
-            box-shadow: var(--shadow-lg), 0 0 0 4px rgba(108, 99, 255, 0.2);
-        }
-    }
-
     .theme-toggle {
         @apply rounded-xl transition-all duration-300 relative;
         width: 3.5rem;
@@ -394,64 +305,6 @@
         transform: none;
     }
 
-    /* ----- SHOPPING ---- */
-
-    .shopping-tab {
-        @apply flex flex-col;
-    }
-
-    .shopping-day-list {
-        @apply rounded-xl p-5 mb-5 relative transition-all duration-200;
-        background-color: var(--bg-panel);
-        border: 1px solid var(--border);
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-    }
-
-    .shopping-day-list:hover {
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
-        transform: translateY(-2px);
-    }
-
-    .shopping-chevron-icon {
-        @apply absolute left-1 text-xl p-2 cursor-pointer;
-        top: calc(1.25rem + 1.25rem); /* padding-top de shopping-day-list (p-5 = 1.25rem) + moitié de la hauteur du header (h-10/2 = 1.25rem) */
-        transform: translateY(-50%);
-    }
-
-    .shopping-day-list:has(.rolled) .shopping-total-bar {
-        @apply hidden;
-    }
-
-    .shopping-post-body-count {
-        @apply inline-block px-3 py-1 text-xs font-medium rounded-lg text-center transition-all duration-200;
-        color: var(--text-muted);
-        background-color: var(--hover);
-        border: none;
-    }
-
-    .shopping-post-body-count:hover {
-        color: var(--text-main);
-        background-color: var(--primary);
-        color: white;
-    }
-
-    .shopping-total-bar {
-        @apply flex place-content-evenly mt-4 pt-4;
-        border-top: none;
-    }
-
-    .shopping-total-text {
-        @apply content-center px-2 py-1 text-sm font-medium rounded-md;
-        color: var(--text-muted);
-        background-color: transparent;
-    }
-
-    .shopping-date-popup .react-datepicker-wrapper {
-        @apply flex
-    }
-
-    /* Surcharge spécifique avec plus de spécificité */
-
     /* ------ TACO ------ */
 
     .taco-tab-reminder-div {
@@ -552,7 +405,7 @@
     /* =========================
        🎨 Form Improvements
        ========================= */
-    .card form {
+    .card form:not(.reminder-editor, .nono-tracker-form) {
         @apply space-y-4;
     }
 
@@ -581,32 +434,6 @@
         border-bottom-color: var(--primary);
         transform: none;
         border-radius: 0.375rem;
-    }
-
-    /* Style spécifique pour les posts dans shopping-day-list - encore plus léger */
-    .shopping-day-list .post {
-        @apply py-2 px-3 mb-1 rounded-lg;
-        border: none;
-        background-color: transparent;
-    }
-
-    .shopping-day-list .post:hover {
-        background-color: var(--hover);
-        border: none;
-    }
-
-    .shopping-day-list .post-title-input {
-        @apply text-sm;
-        font-weight: 500;
-    }
-
-    .shopping-day-list .post-buttons button {
-        @apply text-xs;
-        font-size: 0.75rem;
-        width: 1.5rem;
-        height: 1.5rem;
-        min-width: 1.5rem;
-        min-height: 1.5rem;
     }
 
     /* =========================
@@ -728,7 +555,7 @@
 
     .app-main {
         @apply mx-auto px-4 pb-8 pt-6 md:px-6;
-        max-width: 90rem;
+        max-width: var(--page-width);
         min-height: calc(100vh - 7rem);
     }
 
@@ -784,32 +611,6 @@
         @apply flex flex-wrap items-center gap-2;
     }
 
-    .nav-link {
-        @apply relative inline-flex items-center justify-center gap-3 rounded-2xl transition-all duration-300;
-        min-height: 3.5rem;
-        padding: 0.85rem 1rem;
-        background-color: transparent;
-        color: var(--text-main) !important;
-        border: 1px solid transparent;
-        text-decoration: none;
-        line-height: 1;
-        width: auto;
-        height: auto;
-        min-width: 0;
-    }
-
-    .nav-link.compact {
-        padding-inline: 0.95rem;
-    }
-
-    .nav-link.icon-only {
-        gap: 0;
-        width: 3.5rem;
-        height: 3.5rem;
-        min-width: 3.5rem;
-        padding: 0;
-    }
-
     .nav-icon {
         font-size: 1rem;
     }
@@ -818,27 +619,6 @@
         font-size: 0.9rem;
         font-weight: 700;
         white-space: nowrap;
-    }
-
-    .nav-link:hover {
-        background-color: var(--hover);
-        border-color: var(--border);
-        transform: translateY(-2px);
-        box-shadow: var(--shadow-sm);
-        color: var(--text-link);
-    }
-
-    .nav-link:active {
-        transform: translateY(0);
-        box-shadow: var(--shadow-xs);
-    }
-
-    .nav-link.selected {
-        background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 16%, transparent), color-mix(in srgb, var(--secondary) 14%, transparent));
-        color: var(--text-heading) !important;
-        border-color: var(--border);
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26), var(--shadow-sm);
-        animation: none;
     }
 
     .theme-toggle {
@@ -1116,133 +896,67 @@
         color: color-mix(in srgb, var(--text-muted) 65%, transparent);
     }
 
-    .reminder-card-shell {
-        overflow: hidden;
-    }
-
-    .reminder-hero {
-        @apply flex flex-col gap-6 rounded-[1.75rem] p-6 md:flex-row md:items-end md:justify-between;
-        background:
-            radial-gradient(circle at top right, color-mix(in srgb, var(--accent) 18%, transparent), transparent 35%),
-            linear-gradient(135deg, color-mix(in srgb, var(--primary) 12%, transparent), color-mix(in srgb, var(--secondary) 8%, transparent));
-        border: 1px solid var(--border);
-        margin-bottom: 1.5rem;
-        align-items: center;
-    }
-
-    .reminder-title {
-        margin-bottom: 0.5rem;
-    }
-
-    .reminder-subtitle {
-        max-width: 42rem;
-        color: var(--text-subheading);
-        line-height: 1.7;
-    }
-
-    .reminder-stats {
-        @apply grid grid-cols-3 gap-3;
-    }
-
-    .reminder-stat {
-        @apply rounded-[1.4rem] px-4 py-3 text-center;
-        min-width: 6rem;
-        background: rgba(255, 255, 255, 0.48);
-        border: 1px solid var(--border);
-    }
-
-    .reminder-stat-value {
-        display: block;
-        font-size: 1.6rem;
-        font-weight: 800;
-        color: var(--text-heading);
-    }
-
-    .reminder-stat-label {
-        font-size: 0.82rem;
-        color: var(--text-muted);
-    }
-
-    .reminder-layout {
-        @apply grid gap-6 lg:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)];
-    }
-
-    .reminder-editor,
-    .reminder-board {
-        @apply rounded-[1.75rem] p-5;
-        background: rgba(255, 255, 255, 0.38);
-        border: 1px solid var(--border);
-    }
-
-    .reminder-panel-head {
-        @apply mb-5 flex items-start justify-between gap-4;
-    }
-
-    .reminder-panel-head h2 {
-        font-size: 1.25rem;
-        font-weight: 800;
-        color: var(--text-heading);
-    }
-
-    .reminder-form-grid {
-        @apply flex flex-col gap-1;
-    }
-
-    .reminder-form-row {
-        @apply grid gap-4 md:grid-cols-2;
-    }
-
-    .reminder-field {
-        @apply flex flex-col;
-    }
-
-    .reminder-field span {
-        font-size: 0.82rem;
-        font-weight: 700;
-        color: var(--text-subheading);
-        margin-bottom: 0.55rem;
-    }
-
-    .reminder-textarea {
-        min-height: 8rem;
-        resize: vertical;
-    }
-
-    .reminder-priority-grid {
-        @apply grid grid-cols-2 gap-2;
-    }
-
-    .reminder-toolbar {
-        @apply mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between;
-    }
-
-    .reminder-filter-group {
-        @apply flex flex-wrap gap-2;
-    }
-
     .reminder-order-hint {
-        @apply mb-4 text-sm;
+        @apply mt-1 mb-3 text-sm;
         color: var(--text-muted);
     }
 
-    .reminder-task-card {
-        @apply rounded-[1.6rem] p-4;
-        background: rgba(255, 255, 255, 0.62);
+    .reminder-task-card, .reminder-add {
+        display: flex;
+        align-items: center;
         border: 1px solid var(--border);
-        box-shadow: var(--shadow-xs);
+        border-radius: .8rem;
+        min-height: 2.875rem;
+        flex: none;
+    }
+
+    .reminder-task-title, .reminder-add {
+        text-align: left;
+        padding-inline: .75rem;
+        font-size: .94rem;
+        font-weight: 650;
+        line-height: 1.4;
+    }
+
+    .reminder-task-title {
+        flex: 1;
+        min-width: 0;
+        align-content: center;
+        align-self: stretch;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--text-heading);
+    }
+
+    .reminder-add {
+        gap: .65rem;
+        border-style: dashed;
+        color: var(--text-link);
+        background: var(--bg-panel);
+    }
+
+    .reminder-task-card:hover, .reminder-add:hover {
+        border-color: var(--text-link);
     }
 
     .reminder-board-columns {
+        flex: 1;
+        min-height: 0;
         display: grid;
+        grid-template-rows: minmax(0, 1fr);
         gap: 0.5rem;
     }
 
     .reminder-column {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        overflow-wrap: anywhere;
         gap: 0.5rem;
-        align-content: start;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        min-height: 0;
         min-width: 0;
-        padding: 1rem;
+        padding: clamp(.5rem, 1vw, 1rem);
         border-radius: 1.5rem;
         border: 1px solid var(--border);
     }
@@ -1271,7 +985,7 @@
     }
 
     .reminder-column-head {
-        @apply flex items-start justify-between gap-4;
+        @apply flex items-center justify-between gap-4;
     }
 
     .reminder-column-head h2 {
@@ -1290,22 +1004,30 @@
     }
 
     .reminder-column-list {
-        @apply flex flex-col gap-3;
-        min-height: 7rem;
-        border-radius: 1.1rem;
-        transition: background 0.2s ease, box-shadow 0.2s ease;
+        @apply flex flex-col gap-1.5;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
     }
 
+    .reminder-task-card {
+        height: 3.25rem;
+        width: 100%;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+    .reminder-task-card[data-movable="true"] { cursor: grab; }
+    .reminder-task-title strong { display: block; overflow: hidden; text-overflow: ellipsis; }
+    .reminder-task-title small { display: flex; gap: .65rem; font-size: .75rem; color: var(--text-muted); }
+    .reminder-task-title small span { overflow: hidden; text-overflow: ellipsis; }
+    .reminder-task-title time { flex: none; }
+    .reminder-board-columns[data-dragging="true"] .reminder-task-card { transition: transform 165ms ease; }
+    .reminder-task-card[data-shift="1"] { transform: translateY(calc(100% + .375rem)); }
+    .reminder-task-card[data-shift="-1"] { transform: translateY(calc(-100% - .375rem)); }
     .reminder-column-list.is-over {
         background: color-mix(in srgb, var(--primary) 5%, transparent);
         box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 8%, transparent);
-    }
-
-    .reminder-column-empty {
-        @apply rounded-[1.35rem] px-4 py-5 text-sm;
-        color: var(--text-muted);
-        border: 1px dashed var(--border);
-        background: rgba(255, 255, 255, 0.28);
     }
 
     .reminder-task-card.status-done {
@@ -1313,80 +1035,12 @@
     }
 
     .reminder-task-card.is-dragging {
-        opacity: 0.42;
+        opacity: 0;
     }
 
     .reminder-task-card.drag-overlay {
         box-shadow: var(--shadow-md);
         transform: rotate(1.5deg);
-    }
-
-    .reminder-task-top {
-        @apply flex items-start justify-between gap-3;
-    }
-
-    .reminder-task-summary {
-        @apply flex min-w-0 flex-wrap items-center gap-2;
-    }
-
-    .reminder-status-badge {
-        @apply inline-flex items-center rounded-full px-2.5 py-1 text-[0.72rem] font-extrabold uppercase;
-        letter-spacing: 0.06em;
-        border: 1px solid transparent;
-        flex-shrink: 0;
-    }
-
-    .reminder-status-badge.status-todo {
-        color: #995225;
-        background: color-mix(in srgb, var(--accent) 14%, transparent);
-        border-color: var(--border);
-    }
-
-    .reminder-status-badge.status-doing {
-        color: #135c7d;
-        background: color-mix(in srgb, var(--primary) 12%, transparent);
-        border-color: var(--border);
-    }
-
-    .reminder-status-badge.status-done {
-        color: #1f6f59;
-        background: color-mix(in srgb, var(--secondary) 12%, transparent);
-        border-color: var(--border);
-    }
-
-    .reminder-drag-handle {
-        @apply inline-flex items-center justify-center;
-        width: 2.2rem;
-        height: 2.2rem;
-        border-radius: 0.9rem;
-        border: 1px dashed var(--border);
-        background: color-mix(in srgb, var(--bg-panel) 88%, rgba(255, 255, 255, 0.25));
-        color: var(--text-muted);
-        cursor: grab;
-        flex-shrink: 0;
-        touch-action: none;
-    }
-
-    .reminder-drag-handle:hover {
-        background: var(--hover);
-        color: var(--text-heading);
-    }
-
-    .reminder-drag-handle:active {
-        cursor: grabbing;
-    }
-
-    .reminder-task-card h3 {
-        font-size: 1.1rem;
-        font-weight: 800;
-        color: var(--text-heading);
-        margin-bottom: 0.45rem;
-    }
-
-    .reminder-task-body {
-        margin-top: 0.75rem;
-        line-height: 1.65;
-        color: var(--text-subheading);
     }
 
     .reminder-task-meta {
@@ -1395,30 +1049,69 @@
         color: var(--text-muted);
     }
 
-    .reminder-task-actions {
-        @apply mt-4 flex flex-wrap items-center justify-end gap-2;
-        padding-top: 0.9rem;
-        border-top: 1px solid var(--border);
+    @media (width < 48rem) {
+        .reminder-order-hint { font-size: .81rem; margin-bottom: .65rem; }
+
+        .reminder-board-columns {
+            position: relative;
+            overflow: clip;
+            touch-action: pan-y pinch-zoom;
+        }
+
+        .reminder-column-list { touch-action: pan-y pinch-zoom; }
+
+        .reminder-column {
+            position: absolute;
+            inset: 0;
+            transform: translateX(calc(var(--page-offset) * (100% + .5rem) + var(--swipe-x, 0px)));
+            transition: transform 230ms cubic-bezier(.2, .75, .3, 1), visibility 230ms;
+        }
+
+        .reminder-column[data-current="false"] {
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .reminder-board-columns[data-swiping] .reminder-column {
+            visibility: visible;
+            transition: none;
+        }
+
+        .reminder-pager {
+            display: flex;
+            width: fit-content;
+            margin: .5rem auto 0;
+            border: 1px solid var(--border);
+            border-radius: 2rem;
+            background: var(--bg-panel);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .reminder-pager button {
+            display: grid;
+            place-items: center;
+            width: 2.75rem;
+            height: 2.75rem;
+        }
+
+        .reminder-pager button::before {
+            transition: transform 200ms ease, background 200ms ease, opacity 200ms ease;
+            content: "";
+            width: .5rem;
+            height: .5rem;
+            border-radius: 50%;
+            background: var(--text-muted);
+            opacity: .5;
+        }
+
+        .reminder-pager button[aria-current]::before {
+            transform: scale(1.8);
+            background: var(--text-link);
+            opacity: 1;
+        }
     }
 
-    .reminder-task-actions .ghost-button,
-    .reminder-task-actions .danger-button {
-        padding: 0.5rem 0.85rem;
-        font-size: 0.84rem;
-    }
-
-    .reminder-empty-state {
-        @apply flex flex-col items-center justify-center gap-3 rounded-[1.6rem] px-6 py-10 text-center;
-        border: 1px dashed var(--border);
-        color: var(--text-muted);
-        background: rgba(255, 255, 255, 0.28);
-    }
-
-    .reminder-empty-state i {
-        font-size: 1.6rem;
-    }
-
-    @media (min-width: 860px) {
+    @media (min-width: 48rem) {
         .reminder-board-columns {
             grid-template-columns: repeat(3, minmax(0, 1fr));
         }
@@ -1538,17 +1231,6 @@
         color: var(--text-muted);
     }
 
-    .nono-layout {
-        display: grid;
-        gap: 1.25rem;
-    }
-
-    .nono-main,
-    .nono-side {
-        display: grid;
-        gap: 1.25rem;
-    }
-
     .nono-panel {
         @apply rounded-[1.65rem] p-5;
         background: rgba(255, 255, 255, 0.4);
@@ -1641,7 +1323,6 @@
 
     .care-interval-input {
         width: 100%;
-        max-width: 11.75rem;
     }
 
     .care-actions {
@@ -1670,7 +1351,7 @@
         @apply flex flex-col;
     }
 
-    .nono-field span {
+    .nono-field > span {
         font-size: 0.82rem;
         font-weight: 700;
         color: var(--text-subheading);
@@ -1679,7 +1360,7 @@
 
     .compact-date-picker {
         display: block;
-        width: min(100%, 11.75rem);
+        width: 100%;
     }
 
     .compact-date-picker .react-datepicker__input-container,
@@ -1697,9 +1378,6 @@
         padding-right: 3rem;
     }
 
-    .compact-native-date-input {
-        max-width: 11.75rem;
-    }
 
     .compact-date-picker .react-datepicker__close-icon {
         top: 50%;
@@ -1877,7 +1555,6 @@
 
     .nono-history-body {
         --nono-history-item-height: 4.85rem;
-        min-height: calc(var(--nono-history-item-height) * 3 + 0.65rem * 2);
         max-height: calc(var(--nono-history-item-height) * 3 + 0.65rem * 2);
     }
 
@@ -2033,14 +1710,6 @@
         stroke-linejoin: round;
     }
 
-    .nono-weight-chart-point-shadow {
-        fill: rgba(45, 143, 109, 0.2);
-    }
-
-    .nono-weight-chart-point {
-        fill: #2d8f6d;
-    }
-
     .nono-chart-y-axis {
         display: flex;
         flex-direction: column;
@@ -2096,36 +1765,7 @@
         }
     }
 
-    @media (min-width: 360px) and (max-width: 979px) {
-        .nono-card-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            align-items: start;
-        }
-    }
-
-    @media (min-width: 980px) {
-        .nono-card-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-    }
-
     @media (min-width: 1120px) {
-        .nono-layout {
-            grid-template-columns: minmax(0, 1.15fr) minmax(20rem, 0.85fr);
-            align-items: start;
-        }
-
-        .nono-hero {
-            flex-direction: row;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .nono-stats {
-            grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-            min-width: min(45rem, 100%);
-        }
-
         .nono-chart-meta {
             grid-template-columns: repeat(3, minmax(0, 1fr));
         }
@@ -2464,18 +2104,6 @@
             font-size: 1.15rem;
         }
 
-        .nav-link {
-            min-height: 3.1rem;
-            padding-inline: 0.85rem;
-        }
-
-        .nav-link.icon-only {
-            width: 3.1rem;
-            height: 3.1rem;
-            min-width: 3.1rem;
-            padding: 0;
-        }
-
         .nav-label {
             font-size: 0.82rem;
         }
@@ -2484,511 +2112,9 @@
             width: 100%;
         }
 
-        .reminder-layout {
-            grid-template-columns: 1fr;
-        }
-
-        .reminder-hero {
-            padding: 1.25rem;
-        }
     }
 }
 @layer components {
-
-    .xpopup-overlay {
-        @apply fixed inset-0 z-50 flex items-center justify-center p-4;
-        background: rgba(8, 15, 23, 0.4);
-        backdrop-filter: blur(3px);
-    }
-
-    .xpopup {
-        width: min(32rem, calc(100vw - 2rem));
-        max-height: min(42rem, calc(100vh - 2rem));
-        @apply relative rounded-[1.75rem] p-6 md:p-7;
-        background: var(--bg-panel);
-        color: var(--text-main);
-        border: 1px solid var(--border);
-        box-shadow: var(--shadow-xl);
-        overflow-y: auto;
-    }
-
-    .xpopup-title {
-        @apply mb-5 pr-12;
-    }
-
-    .xpopup-body {
-        display: grid;
-        gap: 0.5rem;
-    }
-
-    .xpopup-panel-buttons {
-        @apply mt-5 flex justify-end gap-3;
-    }
-
-    .xpopup .priority-flag {
-        position: static;
-        transform: none;
-    }
-
-    .post-popup-form {
-        display: grid;
-        gap: 0.5rem;
-    }
-
-    .post-popup-field {
-        display: grid;
-        gap: 0.45rem;
-    }
-
-    .post-popup-label {
-        font-size: 0.75rem;
-        font-weight: 700;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--text-muted);
-    }
-
-    .post-popup-form .input {
-        margin-bottom: 0;
-    }
-
-    .post-popup-form .quantity-input-row {
-        display: grid;
-        grid-template-columns: 5.6rem 4.65rem;
-        gap: 0.65rem;
-        align-items: end;
-        justify-content: start;
-    }
-
-    .post-popup-form .quantity-input-count {
-        width: 100%;
-        max-width: 5.6rem;
-    }
-
-    .post-popup-form .quantity-input-unit {
-        width: 100%;
-        max-width: 4.65rem;
-    }
-
-    .post-popup-priority {
-        @apply flex items-center justify-between gap-4 rounded-[1.25rem] px-4 py-3;
-        background: var(--bg-soft);
-        border: 1px solid var(--border);
-    }
-
-    .post-popup-priority.compact {
-        @apply inline-flex justify-start rounded-full px-0 py-0;
-        width: fit-content;
-        background: transparent;
-        border: none;
-    }
-
-    .post-popup-priority-copy {
-        margin-top: 0.2rem;
-        font-size: 0.92rem;
-        color: var(--text-muted);
-    }
-
-    .post-popup-priority-flag {
-        margin-bottom: 0;
-    }
-
-    .post-popup-priority.compact .post-popup-priority-flag {
-        min-height: 2.6rem;
-        box-shadow: var(--shadow-xs);
-    }
-
-    .post-popup-priority-select {
-        width: auto;
-        min-width: 10rem;
-        margin-bottom: 0;
-    }
-
-    .post-popup-priority.compact .post-popup-priority-select {
-        min-width: 9rem;
-    }
-
-    .dot {
-        width: 1.2rem;
-        height: 1.2rem;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 999px;
-        font-size: 0.62rem;
-        font-weight: 800;
-        line-height: 1;
-        box-shadow: var(--shadow-xs);
-    }
-
-    .shopping-card {
-        position: relative;
-        border: 1px solid var(--border);
-        box-shadow: var(--shadow-md);
-        background:
-            radial-gradient(circle at top left, color-mix(in srgb, var(--primary) 12%, transparent), transparent 24rem),
-            radial-gradient(circle at top right, color-mix(in srgb, var(--secondary) 10%, transparent), transparent 18rem),
-            var(--bg-panel);
-        opacity: 1;
-        overflow: hidden;
-    }
-
-    .shopping-tab {
-        display: grid;
-        gap: 1.15rem;
-    }
-
-    .shopping-hero {
-        margin-bottom: 1.5rem;
-        padding: 1.4rem;
-        border-radius: 1.75rem;
-        border: 1px solid var(--border);
-        background: linear-gradient(135deg, var(--bg-header), var(--bg-panel));
-        box-shadow: var(--shadow-sm);
-    }
-
-    .shopping-toolbar {
-        @apply flex flex-col gap-4 md:flex-row md:items-end md:justify-between;
-    }
-
-    .shopping-toolbar-copy {
-        max-width: 42rem;
-    }
-
-    .shopping-toolbar-title {
-        @apply flex items-center gap-3 text-2xl font-bold;
-    }
-
-    .shopping-toolbar-description {
-        margin-top: 0.75rem;
-        max-width: 38rem;
-        color: var(--text-muted);
-        line-height: 1.6;
-    }
-
-    .shopping-create-button {
-        @apply justify-center;
-        width: fit-content;
-        border-radius: 999px;
-        padding-inline: 1.15rem;
-        box-shadow: 0 16px 30px -20px color-mix(in srgb, var(--primary) 55%, transparent);
-    }
-
-    .shopping-metrics {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.9rem;
-        margin-top: 1.25rem;
-    }
-
-    .shopping-metric {
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-        padding: 1rem 1.1rem;
-        border-radius: 1.2rem;
-        border: 1px solid var(--border);
-        background: color-mix(in srgb, var(--bg-panel) 78%, transparent);
-        box-shadow: var(--shadow-xs);
-    }
-
-    .shopping-metric-value {
-        font-family: var(--display-font);
-        font-size: 1.9rem;
-        line-height: 1;
-        color: var(--text-heading);
-    }
-
-    .shopping-metric-label {
-        font-size: 0.82rem;
-        font-weight: 700;
-        letter-spacing: 0.03em;
-        color: var(--text-muted);
-        text-transform: uppercase;
-    }
-
-    .shopping-loading-state {
-        @apply flex items-center justify-center gap-3 rounded-[1.4rem] px-6 py-8 text-sm;
-        color: var(--text-muted);
-        border: 1px dashed var(--border);
-        background: linear-gradient(135deg, var(--bg-soft), var(--bg-panel));
-    }
-
-    .shopping-empty-state {
-        @apply flex flex-col items-center justify-center gap-3 rounded-[1.6rem] px-6 py-10 text-center;
-        border: 1px dashed var(--border);
-        color: var(--text-muted);
-        background: linear-gradient(135deg, var(--bg-soft), var(--bg-panel));
-    }
-
-    .shopping-empty-state i {
-        font-size: 1.6rem;
-    }
-
-    .shopping-empty-state p {
-        color: var(--text-heading);
-        font-weight: 700;
-    }
-
-    .shopping-day-list {
-        @apply relative rounded-[1.65rem] p-5 transition-all duration-300;
-        background:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0)),
-            linear-gradient(145deg, var(--shopping-accent-soft), transparent 44%),
-            var(--bg-soft);
-        border: 1px solid color-mix(in srgb, var(--shopping-accent) 16%, var(--border));
-        box-shadow: 0 18px 34px -28px var(--shopping-accent-glow), var(--shadow-xs);
-        overflow: hidden;
-    }
-
-    .shopping-day-list::before {
-        content: "";
-        position: absolute;
-        inset: 0 0 auto 0;
-        height: 0.42rem;
-        background: linear-gradient(90deg, var(--shopping-accent), rgba(255, 255, 255, 0.78));
-    }
-
-    .shopping-day-list:hover {
-        box-shadow: 0 24px 40px -32px var(--shopping-accent-glow), var(--shadow-sm);
-        transform: translateY(-2px);
-    }
-
-    .shopping-chevron-icon {
-        position: absolute;
-        top: 1.2rem;
-        left: 1rem;
-        width: 2.2rem;
-        height: 2.2rem;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 999px;
-        border: 1px solid color-mix(in srgb, var(--shopping-accent) 18%, var(--border));
-        background: color-mix(in srgb, var(--bg-panel) 84%, transparent);
-        color: var(--shopping-accent);
-        font-size: 0.8rem;
-        transform: none;
-        box-shadow: var(--shadow-xs);
-        cursor: pointer;
-        z-index: 1;
-    }
-
-    .shopping-chevron-icon:hover {
-        background: var(--shopping-accent-soft);
-    }
-
-    .shopping-list-title {
-        @apply w-full min-w-0;
-        padding-left: 2.9rem;
-    }
-
-    .shopping-list-title-fields {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 0.4rem;
-        align-items: start;
-    }
-
-    .shopping-list-name {
-        min-width: 0;
-        margin-right: 0;
-        padding: 0.25rem 0.35rem;
-        border: 1px solid transparent;
-        background: transparent;
-        color: var(--text-heading);
-        font-family: var(--display-font);
-        font-size: clamp(1.1rem, 1.6vw, 1.35rem);
-        font-weight: 700;
-        letter-spacing: -0.03em;
-        box-shadow: none;
-    }
-
-    .shopping-list-name:hover,
-    .shopping-list-name:focus {
-        background: color-mix(in srgb, var(--shopping-accent-soft) 56%, transparent);
-        border-color: color-mix(in srgb, var(--shopping-accent) 24%, var(--border));
-        box-shadow: none;
-    }
-
-    .shopping-list-date {
-        width: clamp(9rem, 20vw, 10.2rem);
-        min-width: 9rem;
-        flex-shrink: 0;
-    }
-
-    .shopping-list-date .react-datepicker-wrapper,
-    .shopping-list-date .react-datepicker__input-container,
-    .shopping-list-date .datepicker-input {
-        width: 100%;
-    }
-
-    .shopping-date-input {
-        min-width: 0;
-        min-height: 3.1rem;
-        border-width: 1px;
-        border-radius: 999px;
-        background: color-mix(in srgb, var(--bg-panel) 82%, transparent);
-        box-shadow: var(--shadow-xs);
-    }
-
-    .shopping-list-meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.55rem;
-        margin-top: 0.8rem;
-    }
-
-    .shopping-list-stat {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.45rem;
-        padding: 0.45rem 0.7rem;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: color-mix(in srgb, var(--bg-panel) 84%, transparent);
-        color: var(--text-muted);
-        font-size: 0.77rem;
-        font-weight: 700;
-        letter-spacing: 0.02em;
-        box-shadow: var(--shadow-xs);
-    }
-
-    .shopping-list-stat-accent {
-        color: var(--shopping-accent);
-        border-color: color-mix(in srgb, var(--shopping-accent) 25%, var(--border));
-        background: color-mix(in srgb, var(--shopping-accent-soft) 76%, var(--bg-panel));
-    }
-
-    .shopping-list-inline-empty {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 0.45rem;
-        padding: 1.3rem 1rem;
-        border-radius: 1.25rem;
-        border: 1px dashed color-mix(in srgb, var(--shopping-accent) 20%, var(--border));
-        background: color-mix(in srgb, var(--shopping-accent-soft) 46%, var(--bg-panel));
-        color: var(--text-muted);
-        text-align: center;
-    }
-
-    .shopping-list-inline-empty p {
-        color: var(--text-heading);
-        font-weight: 700;
-    }
-
-    .shopping-list-inline-empty span {
-        max-width: 20rem;
-        font-size: 0.88rem;
-        line-height: 1.55;
-    }
-
-    .shopping-list-inline-empty i {
-        color: var(--shopping-accent);
-        font-size: 1.15rem;
-    }
-
-    .shopping-day-list .post {
-        margin-bottom: 0;
-    }
-
-    .shopping-day-list .shopping-post-card {
-        padding: 0.9rem 1rem;
-        border: 1px solid color-mix(in srgb, var(--shopping-accent) 12%, var(--border));
-        border-radius: 1.15rem;
-        background: color-mix(in srgb, var(--bg-panel) 84%, transparent);
-        box-shadow: var(--shadow-xs);
-    }
-
-    .shopping-day-list .shopping-post-card:hover {
-        background: color-mix(in srgb, var(--shopping-accent-soft) 48%, var(--bg-panel));
-        border-bottom-color: color-mix(in srgb, var(--shopping-accent) 18%, var(--border));
-        transform: translateY(-1px);
-    }
-
-    .shopping-day-list .shopping-post-title {
-        color: var(--text-heading);
-        font-size: 0.96rem;
-        font-weight: 700;
-    }
-
-    .shopping-post-body {
-        align-self: center;
-    }
-
-    .shopping-post-summary {
-        display: inline-flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 0.55rem;
-    }
-
-    .shopping-post-body-count {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 4.4rem;
-        padding: 0.55rem 0.85rem;
-        border-radius: 999px;
-        border: 1px solid color-mix(in srgb, var(--shopping-accent) 18%, var(--border));
-        background: color-mix(in srgb, var(--shopping-accent-soft) 72%, var(--bg-panel));
-        color: var(--text-heading);
-        font-size: 0.78rem;
-        font-weight: 800;
-        letter-spacing: 0.01em;
-        text-align: center;
-        box-shadow: var(--shadow-xs);
-    }
-
-    .shopping-post-body-count:hover {
-        background: color-mix(in srgb, var(--shopping-accent-soft) 88%, var(--bg-panel));
-        color: var(--shopping-accent);
-    }
-
-    .shopping-day-list .post-buttons {
-        margin-left: 0;
-        padding: 0.2rem;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: color-mix(in srgb, var(--bg-panel) 84%, transparent);
-        box-shadow: var(--shadow-xs);
-    }
-
-    .shopping-day-list .post-buttons button {
-        width: 1.85rem;
-        height: 1.85rem;
-        min-width: 1.85rem;
-        min-height: 1.85rem;
-        border-radius: 999px;
-    }
-
-    .shopping-total-bar {
-        @apply mt-4 flex flex-col gap-3 pt-4 md:flex-row md:items-center md:justify-between;
-        border-top: 1px solid color-mix(in srgb, var(--shopping-accent) 14%, var(--border));
-    }
-
-    .shopping-total-bar button {
-        box-shadow: var(--shadow-xs);
-        border-radius: 999px;
-        background: color-mix(in srgb, var(--bg-panel) 84%, transparent);
-    }
-
-    .shopping-total-text {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.55rem;
-        width: fit-content;
-        padding: 0.65rem 0.95rem;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: color-mix(in srgb, var(--bg-panel) 82%, transparent);
-        color: var(--text-heading);
-        font-size: 0.84rem;
-        font-weight: 700;
-        box-shadow: var(--shadow-xs);
-    }
 
     .theme-datepicker-popper {
         z-index: 80 !important;
@@ -3103,12 +2229,8 @@
         @apply flex flex-wrap items-center gap-2;
     }
 
-    .reminder-editor,
-    .reminder-board,
     .reminder-column,
-    .reminder-stat,
     .reminder-task-card,
-    .reminder-empty-state,
     .nono-panel,
     .nono-stat,
     .nono-schedule-card,
@@ -3118,10 +2240,6 @@
 
     .reminder-task-card {
         border-color: var(--border);
-    }
-
-    .reminder-column-empty {
-        background: var(--bg-panel);
     }
 
     .nono-hero {
@@ -3186,10 +2304,6 @@
 
     [data-theme="dark"] .nono-chart-grid-line {
         stroke: color-mix(in srgb, var(--primary) 16%, transparent);
-    }
-
-    [data-theme="dark"] .nono-weight-chart-point-shadow {
-        fill: color-mix(in srgb, var(--secondary) 26%, transparent);
     }
 
     [data-theme="dark"] .nono-history-delete:hover {
@@ -3635,8 +2749,6 @@
     [data-theme="dark"] .input,
     [data-theme="dark"] .input-field,
     [data-theme="dark"] .datepicker-input,
-    [data-theme="dark"] .shopping-quick-add-input,
-    [data-theme="dark"] .shopping-quick-add-select,
     [data-theme="dark"] select.input,
     [data-theme="dark"] input[type="number"].input,
     [data-theme="dark"] textarea.input {
@@ -3650,8 +2762,6 @@
     [data-theme="dark"] .input::placeholder,
     [data-theme="dark"] .input-field::placeholder,
     [data-theme="dark"] .datepicker-input::placeholder,
-    [data-theme="dark"] .shopping-basket-name-input::placeholder,
-    [data-theme="dark"] .shopping-quick-add-input::placeholder,
     [data-theme="dark"] textarea.input::placeholder {
         color: var(--text-muted);
         opacity: 1;
@@ -3660,8 +2770,6 @@
     [data-theme="dark"] .input:focus,
     [data-theme="dark"] .input-field:focus,
     [data-theme="dark"] .datepicker-input:focus,
-    [data-theme="dark"] .shopping-quick-add-select:focus,
-    [data-theme="dark"] .shopping-quick-add-input:focus,
     [data-theme="dark"] select:focus,
     [data-theme="dark"] input[type="number"]:focus {
         border-color: var(--border) !important;
@@ -3679,16 +2787,6 @@
         transition: background-color 9999s ease-in-out 0s;
         border: 1px solid var(--border);
         caret-color: var(--text-main);
-    }
-
-    [data-theme="dark"] .shopping-basket-name-input {
-        color: var(--text-heading);
-    }
-
-    [data-theme="dark"] .shopping-basket-name-input:hover,
-    [data-theme="dark"] .shopping-basket-name-input:focus {
-        background: color-mix(in srgb, var(--primary) 12%, var(--bg-panel));
-        border-color: var(--border);
     }
 
     [data-theme="dark"] .reminder-column.column-todo {
@@ -3717,30 +2815,6 @@
 
     [data-theme="dark"] .reminder-column-count {
         background: color-mix(in srgb, var(--bg-panel) 94%, rgba(255, 255, 255, 0.04));
-        border-color: var(--border);
-    }
-
-    [data-theme="dark"] .reminder-drag-handle {
-        background: color-mix(in srgb, var(--bg-panel) 94%, rgba(255, 255, 255, 0.04));
-        border-color: var(--border);
-        color: var(--text-subheading);
-    }
-
-    [data-theme="dark"] .reminder-status-badge.status-todo {
-        color: #ffc28f;
-        background: color-mix(in srgb, var(--accent) 16%, transparent);
-        border-color: var(--border);
-    }
-
-    [data-theme="dark"] .reminder-status-badge.status-doing {
-        color: var(--text-link);
-        background: color-mix(in srgb, var(--primary) 14%, transparent);
-        border-color: var(--border);
-    }
-
-    [data-theme="dark"] .reminder-status-badge.status-done {
-        color: #9de1cb;
-        background: color-mix(in srgb, var(--secondary) 14%, transparent);
         border-color: var(--border);
     }
 
@@ -3776,34 +2850,12 @@
             justify-content: flex-start;
         }
 
-        .nav-link,
         .theme-toggle {
             flex: 0 0 auto;
         }
 
         .brand-eyebrow {
             display: none;
-        }
-
-        .shopping-create-button {
-            width: 100%;
-        }
-
-        .shopping-metrics {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .shopping-list-title {
-            padding-left: 2.6rem;
-        }
-
-        .shopping-list-title-fields {
-            grid-template-columns: 1fr;
-        }
-
-        .shopping-list-date {
-            width: 100%;
-            min-width: 0;
         }
 
     }
@@ -3817,69 +2869,6 @@
         .card {
             border-radius: 1.25rem;
             padding: 0.8rem;
-        }
-
-        .shopping-day-list {
-            padding: 1rem;
-        }
-
-        .shopping-hero {
-            padding: 1rem;
-            border-radius: 1.35rem;
-        }
-
-        .shopping-toolbar-title {
-            font-size: 1.4rem;
-        }
-
-        .shopping-toolbar-description {
-            font-size: 0.92rem;
-        }
-
-        .shopping-metrics {
-            grid-template-columns: 1fr;
-        }
-
-        .shopping-total-bar button,
-        .shopping-total-text {
-            width: 100%;
-            justify-content: center;
-        }
-
-        .xpopup {
-            width: calc(100vw - 1rem);
-            max-height: calc(100vh - 1rem);
-            padding: 1.1rem;
-        }
-
-        .xpopup-panel-buttons {
-            @apply flex-col gap-3;
-        }
-
-        .post-popup-form .quantity-input-row {
-            grid-template-columns: 5.2rem 4.65rem;
-            gap: 0.55rem;
-            justify-content: start;
-        }
-
-        .post-popup-priority {
-            align-items: flex-start;
-        }
-
-        .post-popup-priority.compact {
-            align-items: center;
-        }
-
-        .post-popup-priority-flag {
-            margin-top: 0;
-        }
-
-        .post-popup-priority.compact .post-popup-priority-flag {
-            min-height: 2.45rem;
-        }
-
-        .post-popup-priority.compact .post-popup-priority-select {
-            min-width: 8.25rem;
         }
 
         .card.nono-shell {
@@ -3909,257 +2898,6 @@
 
         .nono-panel-head h2 {
             font-size: 1.08rem;
-        }
-
-        .nono-dashboard-hero .nono-stats {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 0.4rem;
-        }
-
-        .nono-dashboard-hero .nono-stat {
-            padding: 0.6rem 0.44rem;
-            border-radius: 1rem;
-        }
-
-        .nono-dashboard-hero .nono-stat-label {
-            margin-bottom: 0.22rem;
-            font-size: 0.58rem;
-            letter-spacing: 0.04em;
-        }
-
-        .nono-dashboard-hero .nono-stat-value {
-            font-size: 0.82rem;
-            line-height: 1.12;
-        }
-
-        .nono-dashboard-hero .nono-stat-note {
-            margin-top: 0.16rem;
-            font-size: 0.62rem;
-            line-height: 1.22;
-        }
-
-        .nono-card-grid {
-            gap: 0.48rem;
-        }
-
-        .nono-card-grid .nono-schedule-card {
-            padding: 0.7rem;
-            border-radius: 0.96rem;
-        }
-
-        .nono-card-grid .nono-schedule-head {
-            margin-bottom: 0.68rem;
-            gap: 0.55rem;
-        }
-
-        .nono-card-grid .nono-schedule-icon {
-            width: 2.3rem;
-            height: 2.3rem;
-            border-radius: 0.84rem;
-            font-size: 0.92rem;
-        }
-
-        .nono-card-grid .nono-schedule-head h3 {
-            font-size: 0.94rem;
-            line-height: 1.25;
-            margin-bottom: 0.12rem;
-        }
-
-        .nono-card-grid .nono-schedule-head p,
-        .nono-card-grid .nono-field span {
-            font-size: 0.78rem;
-            line-height: 1.38;
-        }
-
-        .nono-card-grid .nono-field span {
-            margin-bottom: 0.34rem;
-        }
-
-        .nono-card-grid .compact-date-picker,
-        .nono-card-grid .compact-native-date-input {
-            max-width: min(100%, 11rem);
-        }
-
-        .nono-card-grid .compact-date-input,
-        .nono-card-grid .compact-native-date-input {
-            padding: 0.68rem 2.35rem 0.68rem 0.72rem;
-            font-size: 0.88rem;
-        }
-
-        .nono-card-grid .compact-date-picker .react-datepicker__close-icon {
-            right: 0.65rem;
-            width: 1.3rem;
-            height: 1.3rem;
-        }
-
-        .nono-card-grid .compact-date-picker .react-datepicker__close-icon::after {
-            width: 1.3rem;
-            height: 1.3rem;
-            font-size: 0.9rem;
-        }
-
-        .nono-tracker-grid {
-            gap: 0.5rem;
-        }
-
-        .nono-tracker-grid > .nono-schedule-card {
-            padding: 0.7rem;
-            border-radius: 0.96rem;
-        }
-
-        .nono-tracker-panel-grid {
-            grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
-            gap: 0.44rem;
-        }
-
-        .nono-tracker-panel-main {
-            font-size: 0.64rem;
-        }
-
-        .nono-tracker-panel-main .nono-schedule-head {
-            margin-bottom: 0.6em;
-            gap: 0.5em;
-        }
-
-        .nono-tracker-panel-main .nono-schedule-icon {
-            width: 2.08em;
-            height: 2.08em;
-            border-radius: 0.8em;
-            font-size: 0.84em;
-        }
-
-        .nono-tracker-panel-main .nono-schedule-head h3,
-        .nono-tracker-panel-main .nono-history h3 {
-            font-size: 0.98em;
-            line-height: 1.14;
-        }
-
-        .nono-tracker-panel-main .nono-field span {
-            font-size: 0.76em;
-            line-height: 1.12;
-            margin-bottom: 0.22em;
-        }
-
-        .nono-tracker-panel-main .nono-form-grid {
-            gap: 0.4em;
-        }
-
-        .nono-tracker-panel-main .nono-field .input {
-            margin-bottom: 0;
-            padding: 0.56em 0.62em;
-            font-size: 0.86em;
-            border-radius: 0.84em;
-            line-height: 1.08;
-        }
-
-        .nono-tracker-panel-main .nono-submit {
-            width: 100%;
-            justify-self: stretch;
-            min-height: 0;
-            padding: 0.56em 0.38em;
-            font-size: 0.74em;
-            border-radius: 0.9em;
-            line-height: 1.08;
-            text-wrap: balance;
-        }
-
-        .nono-tracker-panel-main .nono-history {
-            gap: 0.32em;
-        }
-
-        .nono-tracker-panel-main .nono-history-list {
-            gap: 0.34em;
-            padding-right: 0.12em;
-        }
-
-        .nono-tracker-panel-main .nono-history-body {
-            --nono-history-item-height: 3.95em;
-            min-height: calc(var(--nono-history-item-height) * 1.9);
-            max-height: calc(var(--nono-history-item-height) * 1.9);
-        }
-
-        .nono-tracker-panel-main .nono-history-item {
-            min-height: 0;
-            padding: 0.52em 0.5em;
-            gap: 0.28em;
-            border-radius: 0.82em;
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) auto;
-            align-items: center;
-        }
-
-        .nono-tracker-panel-main .nono-history-main {
-            gap: 0.18em;
-        }
-
-        .nono-tracker-panel-main .nono-history-item strong {
-            font-size: 0.92em;
-            line-height: 1.16;
-        }
-
-        .nono-tracker-panel-main .nono-history-item span {
-            font-size: 0.76em;
-            line-height: 1.22;
-            overflow-wrap: anywhere;
-        }
-
-        .nono-tracker-panel-main .nono-history-empty {
-            font-size: 0.72em;
-            line-height: 1.22;
-        }
-
-        .nono-tracker-panel-main .nono-history-delete {
-            width: 1.82em;
-            height: 1.82em;
-            min-width: 1.82em;
-            font-size: 0.82em;
-            align-self: center;
-        }
-
-        .nono-tracker-panel-chart .nono-schedule-head {
-            margin-bottom: 0.62rem;
-            gap: 0.42rem;
-            align-items: center;
-        }
-
-        .nono-tracker-panel-chart {
-            padding-top: 0;
-            padding-left: 0.42rem;
-            border-top: none;
-            border-left: 1px solid var(--border);
-        }
-
-        .nono-tracker-panel-chart .nono-schedule-head > div {
-            flex: 1;
-            text-align: center;
-        }
-
-        .nono-tracker-panel-chart .nono-schedule-head h3 {
-            font-size: 0.74rem;
-            line-height: 1.08;
-            margin-bottom: 0;
-        }
-
-        .nono-tracker-panel-chart .nono-chart-y-axis,
-        .nono-tracker-panel-chart .nono-chart-axis {
-            font-size: 0.58rem;
-            gap: 0.18rem;
-        }
-
-        .nono-tracker-panel-chart .nono-chart-y-axis span,
-        .nono-tracker-panel-chart .nono-chart-axis span {
-            line-height: 1;
-            text-align: center;
-        }
-
-        .nono-tracker-panel-chart .nono-chart-empty {
-            padding: 0.72rem;
-            font-size: 0.78rem;
-            line-height: 1.42;
-        }
-
-        .nono-tracker-panel-chart .nono-weight-chart {
-            min-height: 10.35rem;
         }
 
         .nono-notes {

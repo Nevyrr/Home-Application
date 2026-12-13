@@ -8,11 +8,9 @@ import { z } from "zod";
  */
 export const emailSchema = z.string().email("Email invalide");
 
-/**
- * Validation du mot de passe
- * Minimum 1 caractere
- */
-export const passwordSchema = z.string().min(1, "Le mot de passe doit contenir au moins 1 caractere");
+export const passwordSchema = z.string()
+  .min(15, "Utilise au moins 15 caractères")
+  .refine(value => Buffer.byteLength(value, "utf8") <= 72, "Mot de passe trop long (72 octets maximum)");
 
 /**
  * Schema de validation pour l'inscription
@@ -48,6 +46,7 @@ export const updateUserSchema = z.object({
   name: z.string().min(2).max(50).optional(),
   email: emailSchema.optional(),
   password: passwordSchema.optional(),
+  currentPassword: z.string().min(1).max(1024).optional(),
   receiveEmail: z.boolean().optional(),
 });
 
@@ -59,19 +58,34 @@ export const adminUserRoleSchema = z.object({
  * Schema de validation pour les rappels
  */
 export const reminderPostSchema = z.object({
-  title: z.string().min(1, "Le titre est requis"),
+  assignee: z.string().regex(/^[a-f0-9]{24}$/).nullable().optional(),
+  title: z.string().trim().min(1, "Le titre est requis").max(200),
   body: z.string().optional().default(""),
   priorityColor: z.number().int().min(0).max(3, "Couleur de priorite invalide").default(0),
   status: z.enum(["todo", "doing", "done"]).default("todo"),
-  dueDate: z.union([z.string(), z.literal("")]).optional(),
+  dueDate: z.union([z.iso.date(), z.literal("")]).optional(),
   dueTime: z
     .union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure invalide"), z.literal(""), z.null()])
     .optional(),
   amount: z.union([z.number().nonnegative("Le montant doit etre positif"), z.null()]).optional(),
   sortOrder: z.number().int().min(0).optional(),
+  recurrence: z.enum(["none", "daily", "weekly", "monthly"]).default("none"),
+  expectedUpdatedAt: z.iso.datetime().optional(),
+}).refine((value) => value.recurrence === "none" || !!value.dueDate, {
+  message: "Choisis une échéance pour une tâche récurrente", path: ["dueDate"],
+});
+
+export const reminderActionSchema = z.object({
+  action: z.enum(["complete", "postpone"]),
+  expectedUpdatedAt: z.iso.datetime(),
 });
 
 export const reminderReorderSchema = z.object({
+  move: z.object({
+    id: z.string().regex(/^[a-f0-9]{24}$/),
+    status: z.enum(["todo", "doing", "done"]),
+    expectedUpdatedAt: z.iso.datetime().optional(),
+  }).optional(),
   orderedIds: z.array(z.string().min(1, "L'identifiant est requis")).min(1, "Au moins une tache est requise"),
 });
 
@@ -79,21 +93,10 @@ export const reminderReorderSchema = z.object({
  * Schema de validation pour les posts de shopping (creation)
  */
 export const shoppingPostSchema = z.object({
-  shoppingListId: z.string().min(1, "L'ID de la liste est requis"),
-  title: z.string().min(1, "Le titre est requis"),
-  count: z.number().positive("La quantite doit etre positive"),
+  title: z.string().trim().min(1, "Le titre est requis"),
+  count: z.number().positive("La quantité doit être positive"),
   unit: z.string().optional(),
-  priorityColor: z.number().int().min(0).max(3, "Couleur de priorite invalide"),
-});
-
-/**
- * Schema de validation pour la mise a jour des posts de shopping (sans shoppingListId)
- */
-export const shoppingPostUpdateSchema = z.object({
-  title: z.string().min(1, "Le titre est requis"),
-  count: z.number().positive("La quantite doit etre positive"),
-  unit: z.string().optional(),
-  priorityColor: z.number().int().min(0).max(3, "Couleur de priorite invalide"),
+  priorityColor: z.number().int().min(0).max(3).default(0),
 });
 
 /**

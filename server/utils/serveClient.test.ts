@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { once } from "node:events";
@@ -13,6 +13,8 @@ test("Express 5 serves deep links and assets while preserving API responses and 
   t.after(() => rm(dist, { recursive: true, force: true }));
   await writeFile(path.join(dist, "index.html"), "<!doctype html><title>Home</title>");
   await writeFile(path.join(dist, "app.js"), "console.log('ready');");
+  await mkdir(path.join(dist, "assets"));
+  await writeFile(path.join(dist, "assets", "app-a73BEw_9.js"), "export {};");
   const app = express();
   app.get("/api/status", (_req, res) => { res.json({ ready: true }); });
   app.get("/api/failure", async () => { throw new Error("async failure"); });
@@ -32,10 +34,16 @@ test("Express 5 serves deep links and assets while preserving API responses and 
   for (const route of ["/", "/nono", "/reset-password?token=test"]) {
     const response = await fetch(base + route);
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-cache");
     assert.match(response.headers.get("content-type") ?? "", /text\/html/);
     assert.match(await response.text(), /<title>Home<\/title>/);
   }
-  assert.equal(await (await fetch(base + "/app.js")).text(), "console.log('ready');");
+  const asset = await fetch(base + "/assets/app-a73BEw_9.js");
+  assert.equal(asset.headers.get("cache-control"), "public, max-age=31536000, immutable");
+  assert.equal((await fetch(base + "/assets/missing.js")).status, 404);
+  const script = await fetch(base + "/app.js");
+  assert.equal(script.headers.get("cache-control"), "no-cache");
+  assert.equal(await script.text(), "console.log('ready');");
   assert.deepEqual(await (await fetch(base + "/api/status")).json(), { ready: true });
   for (const method of ["GET", "POST"]) {
     const missing = await fetch(base + "/api/missing", { method });

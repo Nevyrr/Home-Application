@@ -4,6 +4,7 @@ import {
   clearStoredSession,
   getAccessToken,
   getRefreshToken,
+  loadStoredUser,
   isTokenExpired,
   SessionResponse,
   storeSession,
@@ -35,13 +36,20 @@ const createRequestInit = (init: RequestInit, token: string): RequestInit => {
 
 const refreshSession = async (): Promise<string> => {
   const refreshToken = getRefreshToken();
+  const userId = loadStoredUser().id;
 
   if (!refreshToken) {
     return redirectToLogin();
   }
 
   if (!refreshPromise) {
-    refreshPromise = (async () => {
+    const renew = async () => {
+      // Another tab may already have rotated this single-use token.
+      if (refreshToken !== getRefreshToken()) {
+        const current = getAccessToken();
+        if (loadStoredUser().id === userId && current && !isTokenExpired(current)) return current;
+        throw new Error("Session modifiée");
+      }
       const response = await fetch(buildApiUrl("/api/users/refresh"), {
         method: "POST",
         headers: {
@@ -52,6 +60,8 @@ const refreshSession = async (): Promise<string> => {
 
       const payload = await parseOptionalApiResponse<SessionResponse>(response);
 
+      if (refreshToken !== getRefreshToken()) throw new Error("Session modifiée");
+      if (response.status === 429 || response.status >= 500) throw new Error("Connexion temporairement indisponible");
       if (!response.ok || !payload) {
         return redirectToLogin();
       }
@@ -64,7 +74,8 @@ const refreshSession = async (): Promise<string> => {
       }
 
       return nextToken;
-    })().finally(() => {
+    };
+    refreshPromise = (navigator.locks ? navigator.locks.request("session-refresh", renew) : renew()).finally(() => {
       refreshPromise = null;
     });
   }

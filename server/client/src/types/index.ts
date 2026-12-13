@@ -46,7 +46,11 @@ export interface ShoppingDay {
   updatedAt?: string;
 }
 
+export interface TaskAccount { _id: string; name: string }
+
 export interface ReminderPost {
+  assignee?: string | null;
+  assigneeName?: string;
   _id: string;
   user: string;
   username: string;
@@ -58,6 +62,8 @@ export interface ReminderPost {
   dueTime?: string | null;
   amount?: number | null;
   sortOrder: number;
+  recurrence?: "none" | "daily" | "weekly" | "monthly";
+  completionHistory?: Array<{ completedAt: string; dueDate: string | null }>;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -70,6 +76,8 @@ export interface Taco {
   antiPuceDate: string;
   antiPuceReminder: string;
   antiPuceIntervalMonths?: number | null;
+  groomingDate: string;
+  groomingTime?: string;
   annualVaccineDate: string;
   annualVaccineReminder: string;
   annualVaccineIntervalMonths?: number | null;
@@ -83,6 +91,7 @@ export interface Nono {
   _id?: string;
   birthDate: string;
   checkupDate: string;
+  checkupTime?: string;
   vaccineDate: string;
   vaccineReminder: string;
   vaccineIntervalMonths?: number | null;

@@ -1,4 +1,4 @@
-import { buildCareUpdate, buildCareDateUpdate, getCareReminderUpdates } from "../utils/careSchedule.js";
+import { buildCareUpdate, getCareReminderUpdates } from "../utils/careSchedule.js";
 import type { Request, Response } from "express";
 import multer from "multer";
 import cron from "node-cron";
@@ -10,13 +10,7 @@ import { sendReminderEmails } from "../utils/reminderEmails.js";
 import { logger } from "../utils/logger.js";
 import { env } from "../config/env.js";
 
-type TacoField =
-  | "vermifugeDate"
-  | "vermifugeReminder"
-  | "antiPuceDate"
-  | "antiPuceReminder"
-  | "annualVaccineDate"
-  | "annualVaccineReminder";
+import { updateTacoField } from "../utils/tacoField.js";
 
 const DEFAULT_TACO_BIRTH_DATE = "07/08/2022";
 const DEFAULT_TACO_WEIGHT_KG = 16.7;
@@ -26,6 +20,7 @@ const EMPTY_TACO_DATA = {
   vermifugeReminder: "",
   antiPuceDate: "",
   antiPuceReminder: "",
+  groomingDate: "",
   annualVaccineDate: "",
   annualVaccineReminder: "",
   birthDate: DEFAULT_TACO_BIRTH_DATE,
@@ -91,6 +86,7 @@ const uploadImageMiddleware = multer({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: 10 * 1024 * 1024,
+    files: 1, fields: 0, parts: 2,
   },
   fileFilter: (_req, file, callback) => {
     if (!ALLOWED_IMAGE_MIME_TYPES.has(file.mimetype)) {
@@ -128,22 +124,6 @@ const getOrCreateTaco = async () => {
   return TacoModel.create(EMPTY_TACO_DATA);
 };
 
-const updateTacoField = async (field: TacoField, date: string) => {
-  const current = field.endsWith("Date") ? await TacoModel.findOne().lean() : null;
-  const update = buildCareDateUpdate("taco", field, date, { ...current });
-  const updatedTaco = await TacoModel.findOneAndUpdate(
-    {},
-    { $set: update },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
-  );
-
-  if (!updatedTaco) {
-    throw createError("Donnees Taco non trouvees", 404);
-  }
-
-  return updatedTaco;
-};
-
 const requireDateValue = (date: unknown): string => {
   if (typeof date !== "string") {
     throw createError("Date manquante", 400);
@@ -161,7 +141,7 @@ const getTacoData = async (_req: Request, res: Response): Promise<void> => {
   const reminders = getCareReminderUpdates("taco", { ...taco.toObject() });
   if (Object.keys(reminders).length > 0) {
     taco = await TacoModel.findOneAndUpdate(
-      { _id: taco._id }, { $set: reminders }, { new: true }
+      { _id: taco._id }, { $set: reminders }, { returnDocument: "after" }
     ) || taco;
   }
   sendSuccess(res, { taco: [taco] }, "Donnees Taco recuperees avec succes");
@@ -187,6 +167,11 @@ const updateAntiPuceReminder = async (req: Request, res: Response): Promise<void
   sendTacoUpdate(res, updatedTaco, "Rappel d'anti-puce mis a jour avec succes");
 };
 
+const updateGroomingDate = async (req: Request, res: Response): Promise<void> => {
+  const updatedTaco = await updateTacoField("groomingDate", requireDateValue(req.body.date), req.body.time);
+  sendTacoUpdate(res, updatedTaco, "Rendez-vous chez le toiletteur mis à jour");
+};
+
 const updateAnnualVaccineDate = async (req: Request, res: Response): Promise<void> => {
   const updatedTaco = await updateTacoField("annualVaccineDate", requireDateValue(req.body.date));
   sendTacoUpdate(res, updatedTaco, "Date du vaccin annuel mise a jour avec succes");
@@ -206,6 +191,12 @@ const handleUpload = async (req: Request, res: Response): Promise<void> => {
 
   if (!file.buffer) {
     throw createError("Erreur lors de la reception du fichier", 500);
+  }
+
+  const png = file.buffer.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"));
+  const jpeg = file.buffer.subarray(0, 3).equals(Buffer.from("ffd8ff", "hex"));
+  if (!(file.mimetype === "image/png" ? png : jpeg)) {
+    throw createError("Format de l’image invalide", 400);
   }
 
   const filename = `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
@@ -243,7 +234,7 @@ const getFile = async (req: Request, res: Response): Promise<void> => {
 
   res.set("Content-Type", image.mimetype);
   res.set("Content-Length", image.size.toString());
-  res.set("Cache-Control", "public, max-age=31536000");
+  res.set("Cache-Control", "private, no-store");
   res.send(Buffer.from(image.data));
 };
 
@@ -284,6 +275,7 @@ export {
   getTacoData,
   handleUpload,
   listImages,
+  updateGroomingDate,
   updateAnnualVaccineDate,
   updateAnnualVaccineReminder,
   updateAntiPuceDate,
@@ -299,7 +291,7 @@ export const updateCare = async (req: Request, res: Response): Promise<void> => 
   const record = await TacoModel.findOneAndUpdate(
     {},
     { $set: update },
-    { new: true, upsert: true, setDefaultsOnInsert: true, runValidators: true }
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true, runValidators: true }
   );
   if (!record) throw createError("Données introuvables", 404);
   sendSuccess(res, { taco: [record] }, req.body.date === undefined

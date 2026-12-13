@@ -1,41 +1,38 @@
 import { FormEvent, useEffect, useState } from "react";
+import { taskAgenda } from "../../utils/taskAgenda.ts";
 import { Alert, Skeleton, Success } from "../../components/index.ts";
-import { getPosts as getReminderPosts } from "../../controllers/ReminderPostsController.ts";
-import { getPosts as getShoppingPosts } from "../../controllers/ShoppingPostsController.ts";
+import { useHouseholdSnapshot } from "../../hooks/useHouseholdSync.ts";
 import { deleteUserAccount, listUsers, updateUser, updateUserAccess } from "../../controllers/UsersController.ts";
 import { useApp } from "../../contexts/AppContext.tsx";
 import { useTheme } from "../../contexts/ThemeContext.tsx";
 import { useErrorHandler } from "../../hooks/index.ts";
 import { ManagedUser, UserRole } from "../../types/index.ts";
 import { canUserWrite, getUserRole, getUserRoleLabel, isUserAdmin } from "../../utils/permissions.ts";
-
-interface ProfileStats {
-  shoppingLists: number;
-  shoppingItems: number;
-  openTasks: number;
-  overdueTasks: number;
-}
-
-const EMPTY_STATS: ProfileStats = {
-  shoppingLists: 0,
-  shoppingItems: 0,
-  openTasks: 0,
-  overdueTasks: 0,
-};
+import { Capacitor } from "@capacitor/core";
+import { clearStoredSession } from "../../utils/session.ts";
+import { useDeviceNotifications } from "../../hooks/useDeviceNotifications.ts";
 
 const getBooleanFromString = (bool: string | null): boolean => bool === "true";
 
 const Dashboard = () => {
-  const { user, setUser } = useApp();
+  const { user, setUser, shoppingItems, reminderPosts } = useApp();
+  const { loading, shoppingReady, tasksReady } = useHouseholdSnapshot();
+  const deviceNotifications = useDeviceNotifications(user.id);
+  const [deviceBusy, setDeviceBusy] = useState(false);
   const { theme } = useTheme();
   const { error, success, setError, setSuccess, handleAsyncOperation } = useErrorHandler();
+  const [currentPassword, setCurrentPassword] = useState("");
   const [profileForm, setProfileForm] = useState({
     name: user.name || "",
     email: user.email || "",
   });
-  const [stats, setStats] = useState<ProfileStats>(EMPTY_STATS);
+  const stats = {
+    shoppingLists: shoppingItems.length,
+    shoppingItems: shoppingItems.reduce((total, day) => total + day.shoppingList.length, 0),
+    openTasks: reminderPosts.filter(post => post.status !== "done").length,
+    overdueTasks: taskAgenda(reminderPosts, new Date()).overdue,
+  };
   const [managedUsers, setManagedUsers] = useState<ManagedUser[]>([]);
-  const [isLoadingStats, setIsLoadingStats] = useState<boolean>(true);
   const [isLoadingUsers, setIsLoadingUsers] = useState<boolean>(false);
   const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
   const [isUpdatingNotifications, setIsUpdatingNotifications] = useState<boolean>(false);
@@ -48,62 +45,6 @@ const Dashboard = () => {
       email: user.email || "",
     });
   }, [user.email, user.name]);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const loadProfileStats = async () => {
-      setIsLoadingStats(true);
-
-      try {
-        const [shoppingData, reminderData] = await Promise.all([
-          getShoppingPosts(),
-          getReminderPosts(),
-        ]);
-
-        if (!isMounted) {
-          return;
-        }
-
-        const shoppingLists = shoppingData.posts.length;
-        const shoppingItems = shoppingData.posts.reduce((total, day) => total + day.shoppingList.length, 0);
-        const openTasks = reminderData.posts.filter((post) => post.status !== "done").length;
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        const overdueTasks = reminderData.posts.filter((post) => {
-          if (post.status === "done" || !post.dueDate) {
-            return false;
-          }
-
-          const dueDate = new Date(post.dueDate);
-          dueDate.setHours(0, 0, 0, 0);
-          return !Number.isNaN(dueDate.getTime()) && dueDate < today;
-        }).length;
-
-        setStats({
-          shoppingLists,
-          shoppingItems,
-          openTasks,
-          overdueTasks,
-        });
-      } catch (loadError) {
-        if (isMounted) {
-          setError(loadError instanceof Error ? loadError.message : "Impossible de charger le profil");
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoadingStats(false);
-        }
-      }
-    };
-
-    void loadProfileStats();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [setError]);
 
   const isAdmin = isUserAdmin(user);
   const canWrite = canUserWrite(user);
@@ -177,7 +118,13 @@ const Dashboard = () => {
 
     try {
       await handleAsyncOperation(async () => {
-        await updateUser({ name: trimmedName, email: trimmedEmail });
+        const changingEmail = trimmedEmail !== user.email;
+        await updateUser({ name: trimmedName, email: trimmedEmail, currentPassword: changingEmail ? currentPassword : undefined });
+        if (changingEmail) {
+          clearStoredSession();
+          window.location.replace("/login");
+          return;
+        }
         setUser({
           ...user,
           name: trimmedName,
@@ -211,7 +158,7 @@ const Dashboard = () => {
     try {
       await handleAsyncOperation(async () => {
         await updateUser({ receiveEmail: nextValue });
-      }, nextValue ? "Notifications activees" : "Notifications desactivees");
+      }, nextValue ? "Rappels par email activés" : "Rappels par email désactivés");
     } catch {
       setUser(previousUser);
     } finally {
@@ -304,7 +251,7 @@ const Dashboard = () => {
               </div>
               <label className={`profile-summary-card profile-toggle-card ${!canWrite ? "is-disabled" : ""}`}>
                 <div className="profile-toggle-copy">
-                  <span className="profile-summary-label">Notifications</span>
+                  <span className="profile-summary-label">Rappels par email</span>
                   <strong className="profile-summary-value">
                     {notificationsEnabled ? "Activees" : "Desactivees"}
                   </strong>
@@ -317,6 +264,17 @@ const Dashboard = () => {
                   onChange={handleCheckboxMailChange}
                 />
               </label>
+              {(Capacitor.isNativePlatform() || (import.meta.env.VITE_FIREBASE_CONFIG && import.meta.env.VITE_FIREBASE_VAPID_KEY && "PushManager" in window)) && <label className="profile-summary-card">
+                <span className="profile-summary-label">{Capacitor.isNativePlatform() ? "Notifications sur ce téléphone" : "Notifications sur ce navigateur"}</span>
+                <input type="checkbox" className="checkbox-theme" checked={deviceNotifications.enabled} disabled={deviceBusy}
+                  onChange={async (event) => {
+                    const value = event.target.checked;
+                    setDeviceBusy(true);
+                    try { await deviceNotifications.setEnabled(value); setSuccess(value ? "Notifications de cet appareil activées" : "Notifications de cet appareil désactivées"); }
+                    catch (error) { setError(error instanceof Error ? error.message : "Activation impossible"); }
+                    finally { setDeviceBusy(false); }
+                  }} />
+              </label>}
             </div>
 
             <form className="profile-form" onSubmit={handleProfileSubmit}>
@@ -343,6 +301,11 @@ const Dashboard = () => {
                 />
               </label>
 
+              {profileForm.email.trim() !== user.email && <label className="profile-field">
+                <span>Mot de passe actuel · Reconnexion après changement d’adresse</span>
+                <input type="password" className="input" autoComplete="current-password" required
+                  value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} />
+              </label>}
               <div className="profile-form-actions">
                 <button className="btn profile-save-button" disabled={!canWrite || !isProfileDirty || isSavingProfile}>
                   {isSavingProfile ? "Enregistrement..." : "Mettre a jour le profil"}
@@ -429,17 +392,19 @@ const Dashboard = () => {
             <div className="profile-panel-head">
               <div>
                 <p className="eyebrow">Vue d'ensemble</p>
-                <h2>Resume du foyer</h2>
+                <h2>Résumé du foyer</h2>
               </div>
             </div>
 
-            {isLoadingStats ? (
+            {loading ? (
               <div className="skeleton-stats-grid">
                   <Skeleton className="skeleton-stat-card" />
                   <Skeleton className="skeleton-stat-card" />
                   <Skeleton className="skeleton-stat-card" />
                   <Skeleton className="skeleton-stat-card" />
               </div>
+            ) : !shoppingReady || !tasksReady ? (
+              <p role="status">Résumé indisponible. Nouvelle tentative automatique…</p>
             ) : (
               <div className="profile-stats-grid">
                   <article className="profile-stat-card">

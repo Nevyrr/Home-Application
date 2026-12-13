@@ -1,12 +1,17 @@
-import { FormEvent, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { FormEvent, useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { resetPassword } from "../../controllers/UsersController.ts";
 import { useErrorHandler } from "../../hooks/index.ts";
 
 const ResetPassword = () => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const token = useMemo(() => searchParams.get("token")?.trim() || "", [searchParams]);
+  const [token] = useState(() => {
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    return (fragment.get("token") || new URLSearchParams(window.location.search).get("token") || "").trim();
+  });
+  useEffect(() => {
+    if (token) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [token]);
   const { error, success, setError, handleAsyncOperation } = useErrorHandler();
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
@@ -53,8 +58,10 @@ const ResetPassword = () => {
         <h2>Definir un nouveau mot de passe</h2>
 
         <form onSubmit={handleSubmit}>
+          <small>15 caractères minimum, 72 octets maximum.</small>
           <input
             type="password"
+            minLength={15}
             placeholder="Nouveau mot de passe"
             className="input"
             value={password}

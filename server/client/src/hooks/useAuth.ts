@@ -4,6 +4,7 @@
 
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../contexts/AppContext.tsx";
+import { removeMealDevice } from "./useMealPush.ts";
 import { logoutUser } from "../controllers/UsersController.ts";
 import { clearStoredSession, emptyUser, hasStoredSession } from "../utils/session.ts";
 
@@ -39,9 +40,10 @@ export const useAuth = () => {
     }
 
     try {
+      await removeMealDevice().catch(() => undefined);
       await logoutUser();
     } catch {
-      // Nettoyer l'Ã©tat local mÃªme si la session serveur a dÃ©jÃ  expirÃ©.
+      // Nettoyer l’état local même si la session serveur a déjà expiré.
     }
 
     clearStoredSession();

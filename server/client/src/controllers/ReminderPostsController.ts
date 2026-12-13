@@ -1,8 +1,10 @@
-import { ReminderPost } from "../types/index.ts";
+import { ReminderPost, TaskAccount } from "../types/index.ts";
 import { fetchWithAuth } from "../utils/authClient.ts";
 import { ApiEnvelope, getApiMessage, readApiResponse } from "../utils/api.ts";
 
 export interface ReminderPostPayload {
+  assignee?: string | null;
+  priorityColor?: number;
   title: string;
   body: string;
   status: "todo" | "doing" | "done";
@@ -10,9 +12,11 @@ export interface ReminderPostPayload {
   dueTime?: string;
   amount?: number | null;
   sortOrder?: number;
+  recurrence?: "none" | "daily" | "weekly" | "monthly";
+  expectedUpdatedAt?: string;
 }
 
-interface ApiResponse extends ApiEnvelope<{ posts?: ReminderPost[]; post?: ReminderPost }> {
+interface ApiResponse extends ApiEnvelope<{ accounts?: TaskAccount[]; posts?: ReminderPost[]; post?: ReminderPost }> {
   posts?: ReminderPost[];
   success?: string;
   error?: string;
@@ -20,12 +24,17 @@ interface ApiResponse extends ApiEnvelope<{ posts?: ReminderPost[]; post?: Remin
 }
 
 /**************************** Get all reminder-posts  ********************************/
-const getPosts = async (): Promise<{ posts: ReminderPost[] }> => {
+const getPosts = async (): Promise<{ posts: ReminderPost[]; accounts: TaskAccount[] }> => {
   const res = await fetchWithAuth("/api/reminder-posts");
   const data = await readApiResponse<ApiResponse>(res, "Impossible de charger les taches");
 
   const posts = data.data?.posts || data.posts || [];
-  return { posts };
+  const accounts = data.data?.accounts ?? [];
+  const names = new Map(accounts.map(account => [account._id, account.name]));
+  return {
+    accounts,
+    posts: posts.map(post => post.assignee ? { ...post, assigneeName: names.get(post.assignee) ?? "Compte indisponible" } : post),
+  };
 };
 
 /**************************** Create reminder-posts  ******************************/
@@ -88,13 +97,13 @@ const updatePost = async (_id: string, payload: ReminderPostPayload): Promise<Ap
   };
 };
 
-const reorderPosts = async (orderedIds: string[]): Promise<ApiResponse> => {
+const reorderPosts = async (orderedIds: string[], move: { id: string; status: ReminderPost["status"]; expectedUpdatedAt?: string }): Promise<ApiResponse> => {
   const res = await fetchWithAuth("/api/reminder-posts/reorder", {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ orderedIds }),
+    body: JSON.stringify({ orderedIds, move }),
   });
 
   const data = await readApiResponse<ApiResponse>(res, "Impossible de reordonner les taches");
@@ -105,4 +114,15 @@ const reorderPosts = async (orderedIds: string[]): Promise<ApiResponse> => {
   };
 };
 
-export { getPosts, createPost, deletePost, updatePost, reorderPosts };
+const actOnPost = async (post: Pick<ReminderPost, "_id" | "updatedAt">, action: "complete" | "postpone"): Promise<ReminderPost> => {
+  const res = await fetchWithAuth(`/api/reminder-posts/${post._id}/action`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, expectedUpdatedAt: post.updatedAt }),
+  });
+  const data = await readApiResponse<ApiResponse>(res, "Impossible de modifier la tâche");
+  const updated = data.data?.post || data.post;
+  if (!updated) throw new Error("Réponse de tâche incomplète");
+  return updated;
+};
+
+export { getPosts, createPost, deletePost, updatePost, reorderPosts, actOnPost };

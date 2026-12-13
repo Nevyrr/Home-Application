@@ -1,3 +1,4 @@
+import FamilyBack from "../../components/FamilyBack.tsx";
 import { compareDueDates, parseStoredDate, startOfDay } from "../../utils/dateUtils.ts";
 import ScheduleCard from "../../components/ScheduleCard.tsx";
 import { updateCare } from "../../controllers/CareController.ts";
@@ -66,7 +67,7 @@ const parseDateInput = (value: string): Date | null => {
   return parseDayEntryDate(value);
 };
 
-const formatDisplayDate = (dateString?: string | null): string => dateString || "A definir";
+const formatDisplayDate = (dateString?: string | null): string => dateString || "À définir";
 
 const formatDayCount = (days: number): string => `${days} jour${days > 1 ? "s" : ""}`;
 
@@ -76,7 +77,7 @@ const formatBabyAge = (birthDate: string): string => {
   const parsedBirthDate = parseStoredDate(birthDate || DEFAULT_NONO_BIRTH_DATE);
 
   if (!parsedBirthDate) {
-    return "A renseigner";
+    return "À renseigner";
   }
 
   const today = startOfDay(new Date());
@@ -128,7 +129,7 @@ const formatDayDisplay = (dateString?: string | null): string => {
   const parsedDate = parseDayEntryDate(dateString);
 
   if (!parsedDate) {
-    return "A definir";
+    return "À définir";
   }
 
   return new Intl.DateTimeFormat("fr-FR", {
@@ -165,7 +166,7 @@ const pickAxisEntries = <T,>(entries: T[]): T[] => {
 
 const formatWeightKg = (weightKg?: number | null): string => {
   if (typeof weightKg !== "number" || Number.isNaN(weightKg)) {
-    return "A definir";
+    return "À définir";
   }
 
   return `${weightKg.toLocaleString("fr-FR", {
@@ -174,16 +175,16 @@ const formatWeightKg = (weightKg?: number | null): string => {
   })} kg`;
 };
 
-const getNextMilestone = (nono: Nono): { label: string; date: string; overdue: boolean } | null => {
+const getNextMilestone = (nono: Nono): { label: string; date: string; time?: string; overdue: boolean } | null => {
   const entries = [
-    { label: "RDV pediatre", date: nono.checkupDate },
+    { label: "Pédiatre", date: nono.checkupDate, time: nono.checkupTime },
     { label: "Vaccin", date: nono.vaccineReminder },
   ]
     .map((entry) => ({
       ...entry,
       parsedDate: parseStoredDate(entry.date),
     }))
-    .filter((entry): entry is { label: string; date: string; parsedDate: Date } => Boolean(entry.parsedDate));
+    .filter((entry): entry is { label: string; date: string; time?: string; parsedDate: Date } => Boolean(entry.parsedDate));
 
   if (entries.length === 0) {
     return null;
@@ -193,13 +194,14 @@ const getNextMilestone = (nono: Nono): { label: string; date: string; overdue: b
   return {
     label: next.label,
     date: next.date,
+    time: next.time,
     overdue: startOfDay(next.parsedDate).getTime() < startOfDay(new Date()).getTime(),
   };
 };
 
 const WeightChart = ({ entries }: WeightChartProps) => {
   if (entries.length === 0) {
-    return <p className="nono-chart-empty">Ajoutez une premiere pesee pour afficher la courbe du poids.</p>;
+    return <p className="nono-chart-empty">Ajoutez une première pesée pour afficher la courbe du poids.</p>;
   }
 
   const orderedEntries = [...entries].sort((a, b) => getDayMs(a.date) - getDayMs(b.date));
@@ -210,8 +212,8 @@ const WeightChart = ({ entries }: WeightChartProps) => {
   const upperBound = minValue === maxValue ? maxValue + 0.2 : maxValue;
   const range = Math.max(upperBound - lowerBound, 0.001);
   const pointEntries = orderedEntries.map((entry, index) => {
-    const x = orderedEntries.length === 1 ? 50 : (index / (orderedEntries.length - 1)) * 100;
-    const y = 88 - ((entry.weightKg - lowerBound) / range) * 58;
+    const x = orderedEntries.length === 1 ? 50 : (index / (orderedEntries.length - 1)) * 80 + 10;
+    const y = 90 - ((entry.weightKg - lowerBound) / range) * 80;
     return { entry, x, y };
   });
   const linePoints = pointEntries.map((point) => `${point.x},${point.y}`).join(" ");
@@ -219,7 +221,7 @@ const WeightChart = ({ entries }: WeightChartProps) => {
   const tickValues = [upperBound, lowerBound + range / 2, lowerBound].map((value) =>
     Number(value.toFixed(3))
   );
-  const axisEntries = pickAxisEntries(orderedEntries);
+  const axisEntries = pickAxisEntries(pointEntries);
 
   return (
     <div className="nono-chart-shell">
@@ -233,21 +235,20 @@ const WeightChart = ({ entries }: WeightChartProps) => {
           </defs>
 
           {tickValues.map((tickValue, index) => {
-            const y = 88 - ((tickValue - lowerBound) / range) * 58;
+            const y = 90 - ((tickValue - lowerBound) / range) * 80;
             return <line key={`${tickValue}-${index}`} x1="0" x2="100" y1={y} y2={y} className="nono-chart-grid-line" />;
           })}
 
           <polygon points={areaPoints} className="nono-weight-chart-area" />
           <polyline points={linePoints} className="nono-weight-chart-line" />
 
-          {pointEntries.map((point) => (
-            <g key={`${point.entry.date}-${point.entry.weightKg}`}>
-              <circle cx={point.x} cy={point.y} r="2.3" className="nono-weight-chart-point-shadow" />
-              <circle cx={point.x} cy={point.y} r="1.6" className="nono-weight-chart-point" />
-            </g>
-          ))}
         </svg>
-
+        <div className="chart-markers" aria-hidden="true">
+          {pointEntries.map(({ entry, x, y }, index) => (
+            <span key={index} style={{ left: `${x}%`, top: `${y}%` }}
+              title={`${formatDayDisplay(entry.date)} · ${formatWeightKg(entry.weightKg)}`} />
+          ))}
+        </div>
         <div className="nono-chart-y-axis">
           {tickValues.map((tickValue, index) => (
             <span key={`weight-${tickValue}-${index}`}>{tickValue.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 3 })} kg</span>
@@ -256,8 +257,8 @@ const WeightChart = ({ entries }: WeightChartProps) => {
       </div>
 
       <div className="nono-chart-axis">
-        {axisEntries.map((entry, index) => (
-          <span key={`${entry.date}-${index}`}>{formatShortDayLabel(entry.date)}</span>
+        {axisEntries.map(({ entry, x }, index) => (
+          <span key={`${entry.date}-${index}`} style={{ left: `${x}%` }}>{formatShortDayLabel(entry.date)}</span>
         ))}
       </div>
     </div>
@@ -371,12 +372,14 @@ const NonoTab = () => {
   const scheduleCards = [
     {
       key: "checkup",
-      title: "RDV pediatre",
+      title: "Pédiatre",
       icon: "fa-user-doctor",
       accentClass: "accent-sky",
       primaryLabel: "Date du rendez-vous",
       primaryValue: nono.checkupDate,
-      onPrimaryChange: (date: string) => saveDate(updateCheckupDate, date),
+      onPrimaryChange: (date: string) => saveDate(value => updateCheckupDate(value, nono.checkupTime), date),
+      appointmentTime: nono.checkupTime ?? "",
+      onTimeChange: (time: string) => saveDate(value => updateCheckupDate(value, time), nono.checkupDate),
       dueDate: nono.checkupDate,
     },
     {
@@ -472,22 +475,22 @@ const NonoTab = () => {
 
   const heroStats = [
     {
-      label: "Age",
+      label: "Âge",
       value: formatBabyAge(nono.birthDate),
-      note: `Date de naissance: ${formatDisplayDate(nono.birthDate)}`,
+      note: `Naissance le ${formatDisplayDate(nono.birthDate)}`,
     },
     {
       label: "Poids",
-      value: latestWeight ? formatWeightKg(latestWeight.weightKg) : "A definir",
-      note: latestWeight ? `Pesee du ${formatDayDisplay(latestWeight.date)}` : "Ajoutez une premiere pesee",
+      value: latestWeight ? formatWeightKg(latestWeight.weightKg) : "À définir",
+      note: latestWeight ? `Pesée du ${formatDayDisplay(latestWeight.date)}` : "Ajoutez une première pesée",
     },
     {
-      label: "Prochaine echeance",
+      label: "Prochaine échéance",
       value: nextMilestone ? nextMilestone.label : "Aucune",
       valueClassName: nextMilestone?.overdue ? "is-overdue" : undefined,
       note: nextMilestone
-        ? `${nextMilestone.overdue ? "En retard depuis" : "Le"} ${formatDisplayDate(nextMilestone.date)}`
-        : "Ajoutez une premiere date",
+        ? `${nextMilestone.overdue ? "En retard depuis" : "Le"} ${formatDisplayDate(nextMilestone.date)}${nextMilestone.time ? " à " + nextMilestone.time : ""}`
+        : "Ajoutez une première date",
     },
   ];
 
@@ -496,9 +499,10 @@ const NonoTab = () => {
       {success && <Success msg={success} setMsg={setSuccess} />}
       {error && <Alert msg={error} setMsg={setError} />}
 
+      <FamilyBack />
       <OverviewHero
-        eyebrow="Suivi bebe"
-        title="NONO"
+        eyebrow="Carnet de santé"
+        title="Nono"
         badgeIcon="fa-baby"
         stats={heroStats}
         className="nono-dashboard-hero"
@@ -514,11 +518,11 @@ const NonoTab = () => {
 
         <div className="nono-tracker-grid">
           <NonoTrackerPanel
-            title="Poids"
+            title="Nouvelle pesée"
             icon="fa-weight-scale"
             accentClass="accent-mint"
             panelClassName="nono-weight-panel"
-            chartTitle="Evolution du poids"
+            chartTitle="Évolution du poids"
             canWrite={canWrite}
             submitLabel="Ajouter le poids"
             onSubmit={() => {
@@ -527,7 +531,7 @@ const NonoTab = () => {
             formFields={
               <div className="nono-form-grid">
                 <label className="nono-field">
-                  <span>Poids exact (kg)</span>
+                  <span>Poids (kg)</span>
                   <input
                     className="input"
                     type="text"
@@ -535,12 +539,12 @@ const NonoTab = () => {
                     value={weightDraft}
                     disabled={!canWrite}
                     onChange={(event) => setWeightDraft(event.target.value)}
-                    placeholder="Ex: 4.325"
+                    placeholder="Ex. 4,325"
                   />
                 </label>
 
                 <label className="nono-field">
-                  <span>Date de la pesee</span>
+                  <span>Date de la pesée</span>
                   <input
                     className="input compact-native-date-input"
                     type="date"
@@ -552,9 +556,9 @@ const NonoTab = () => {
               </div>
             }
             history={{
-              title: "Dernieres pesees",
+              title: "Dernières pesées",
               hasEntries: recentWeightEntries.length > 0,
-              emptyMessage: "Aucune pesee enregistree pour le moment.",
+              emptyMessage: "Aucune pesée enregistrée pour le moment.",
               children: (
                 <ul className="nono-history-list">
                   {recentWeightEntries.map((entry, index) => (
@@ -587,11 +591,11 @@ const NonoTab = () => {
         <div className="nono-panel-head">
           <div>
             <p className="eyebrow">Santé et suivi</p>
-            <h2>Les prochaines dates à ne pas rater</h2>
+            <h2>Rendez-vous et vaccins</h2>
           </div>
         </div>
 
-        <div className="nono-card-grid">
+        <div className="nono-card-grid nono-appointments">
           {scheduleCards.map(({ key, dueDate: _dueDate, ...card }) => (
             <ScheduleCard key={key} {...card} disabled={!canWrite} />
           ))}
@@ -601,24 +605,24 @@ const NonoTab = () => {
       <section className="nono-panel">
         <div className="nono-panel-head">
           <div>
-            <p className="eyebrow">Pense-bete</p>
+            <p className="eyebrow">Pense-bête</p>
             <h2>Questions et notes utiles</h2>
           </div>
         </div>
 
         <textarea
           className="input nono-notes"
+          aria-label="Questions et notes utiles"
           value={notesDraft}
           disabled={!canWrite}
           onChange={(event) => setNotesDraft(event.target.value)}
-          rows={7}
-          placeholder="Ex: questions pour le prochain rendez-vous, choses a acheter, infos a transmettre a la nounou..."
+          rows={4}
+          placeholder="Questions pour le pédiatre, informations à transmettre à la nounou…"
         />
 
         <div className="nono-note-actions">
-          <p className="nono-note-hint">Astuce: gardez ici les questions a poser plutot que de les chercher au dernier moment.</p>
           <button className="btn" onClick={() => void handleSaveNotes()} disabled={!canWrite}>
-            Enregistrer le pense-bete
+            Enregistrer le pense-bête
           </button>
         </div>
       </section>

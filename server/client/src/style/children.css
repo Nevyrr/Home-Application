@@ -1,0 +1,74 @@
+.children { overflow-wrap: anywhere; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.children .btn, .children .ghost-button { width: auto; min-height: 2.75rem; margin: 0; }
+.chore-header, .chore-actions, .chore-editor li, .chore-dates, .chore-person {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+.chore-header, .chore-dates { justify-content: space-between; }
+.chore-header .title { margin: .25rem 0; text-align: left; letter-spacing: -.04em; }
+.chore-header p, .chore-editor p, .chore-key { color: var(--text-muted); margin: 0; font-size: .9rem; }
+.chore-board { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-panel); }
+.chore-dates { padding: 1rem 1.25rem; background: var(--bg-soft); font-size: .9rem; }
+.chore-dates span { color: var(--text-link); font-weight: 700; }
+.chore-board table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
+.chore-board :is(th,td) { padding: 1rem; vertical-align: middle; border-bottom: 1px solid var(--border); }
+.chore-board thead th { font-size: .77rem; color: var(--text-muted); }
+.chore-board thead th:nth-child(1) { width: 23%; }
+.chore-board thead th:nth-child(2) { width: 37%; }
+.chore-board thead th:nth-child(3) { width: 14%; }
+.chore-board tbody tr { --person: var(--text-link); }
+.chore-board tbody tr:nth-child(3n+2) { --person: var(--success); }
+.chore-board tbody tr:nth-child(3n+3) { --person: var(--danger); }
+.chore-person { flex-wrap: nowrap; color: var(--text-heading); }
+.chore-avatar {
+  display: grid; place-items: center; flex: 0 0 2.45rem; height: 2.45rem;
+  background: color-mix(in srgb, var(--person) 13%, var(--bg-panel));
+  color: color-mix(in srgb, var(--person) 75%, var(--text-main)); border-radius: 50%;
+}
+.chore-board .my-chores { background: color-mix(in srgb, var(--primary) 8%, var(--bg-panel)); box-shadow: inset 4px 0 var(--primary); }
+.my-chores .chore-avatar { color: white; background: var(--primary); }
+.my-chores small { display: block; color: var(--text-link); font-weight: 800; }
+.chore-list ul { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.chore-list li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-weight: 600; font-size: .94rem; }
+.chore-list li span {
+  display: grid; place-items: center; flex: 0 0 1.65rem; height: 1.65rem;
+  font-size: .8rem; color: var(--text-muted); background: var(--bg-soft); border-radius: .5rem;
+}
+.my-chores .chore-list li { color: var(--text-link); font-weight: 800; }
+.my-chores .chore-list li span { background: var(--bg-panel); color: var(--text-link); }
+.chore-next, .chore-load { font-size: .86rem; color: var(--text-muted); }
+.chore-load strong { color: var(--text-heading); font-size: 1.1rem; }
+.chore-next span { display: none; }
+.chore-key { font-size: .8rem; padding: .85rem 1rem; }
+.chore-settings { display: grid; gap: 1.5rem; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.chore-settings section { min-width: 0; display: grid; align-content: start; gap: .75rem; }
+.chore-settings h2 { font-size: 1.1rem; font-weight: 800; margin: 0; }
+.chore-inputs { display: grid; grid-template-columns: minmax(0,1fr) 4.7rem 2.75rem; align-items: center; gap: .4rem; }
+.chore-inputs .ghost-button { padding: 0; color: var(--danger); }
+.chore-editor .chore-actions { margin-top: 1.2rem; }
+.chore-editor > p { margin-top: 1rem; }
+.chore-editor fieldset, .chore-editor ol { padding: 0; margin: 0; border: 0; min-width: 0; }
+.chore-editor fieldset, .chore-fields, .chore-editor label { display: grid; gap: 1rem; }
+.chore-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.chore-editor label { min-width: 0; gap: .4rem; }
+.chore-editor .input { min-width: 0; width: 100%; box-sizing: border-box; }
+.chore-editor li { padding: .35rem 0; border-bottom: 1px solid var(--border); }
+.chore-editor li span { flex: 1; }
+.chore-editor ol:empty { display: none; }
+
+@media (max-width: 800px) {
+  .chore-settings { grid-template-columns: minmax(0, 1fr); }
+  .chore-board table, .chore-board tbody { display: block; }
+  .chore-board thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
+  .chore-board tbody tr {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .7rem;
+    padding: 1rem; border-bottom: 1px solid var(--border);
+  }
+  .chore-board tbody :is(th,td) { padding: 0; border: 0; }
+  .chore-list, .chore-next { grid-column: 1 / -1; }
+  .chore-load { grid-area: 1 / 2; align-self: center; }
+  .chore-next span { display: inline; font-weight: 700; }
+  .chore-dates { padding: .9rem 1rem; gap: .25rem 1rem; font-size: .83rem; }
+}

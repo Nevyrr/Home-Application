@@ -1,14 +1,16 @@
 import "dotenv/config";
 import express from "express";
-import type { Request } from "express";
+import { parseApiRequest } from "./middlewares/requestLimits.js";
+import { createServer } from "node:http";
 import mongoose from "mongoose";
 import cors from "cors";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import path from "path";
 import { fileURLToPath } from "url";
 import { ShoppingPostsRoutes } from "./routes/ShoppingPostsRoutes.js";
 import { UsersRoutes } from "./routes/UsersRoutes.js";
+import { ChoresRoutes } from "./routes/ChoresRoutes.js";
 import { ReminderPostsRoutes } from "./routes/ReminderPostsRoutes.js";
 import { TacoRoutes } from "./routes/TacoRoutes.js";
 import { NonoRoutes } from "./routes/NonoRoutes.js";
@@ -18,16 +20,18 @@ import { errorHandler } from "./middlewares/errorHandler.js";
 import { serveClient } from "./utils/serveClient.js";
 import { configureTrustProxy } from "./utils/proxy.js";
 import { isEmailConfigured, verifyEmailTransport } from "./config/nodeMailConfig.js";
+import { TagRoutes } from "./routes/TagRoutes.js";
+import { CocoRoutes } from "./routes/CocoRoutes.js";
+import { startTaskChecks } from "./utils/taskPush.js";
+import { startMealChecks } from "./utils/cocoPush.js";
+import auth from "./middlewares/auth.js";
+import { closeHouseholdStreams, householdEvents, announceHouseholdChanges } from "./utils/householdEvents.js";
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
 const app = express();
 configureTrustProxy(app);
-const jsonParser = express.json({ limit: "10mb" });
-const urlEncodedParser = express.urlencoded({ extended: true, limit: "10mb" });
-
-const shouldSkipBodyParsing = (req: Request): boolean =>
-  (req.headers["content-type"] || "").includes("multipart/form-data");
+app.disable("x-powered-by");
 
 app.use(
   helmet({
@@ -37,8 +41,10 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         scriptSrc: ["'self'", "https://accounts.google.com", "https://apis.google.com"],
+        frameAncestors: ["'none'"],
+        objectSrc: ["'none'"],
         frameSrc: ["'self'", "https://accounts.google.com"],
-        connectSrc: ["'self'", "https://accounts.google.com", "https://oauth2.googleapis.com", "https://www.googleapis.com"],
+        connectSrc: ["https://api.open-meteo.com", "https://api.bigdatacloud.net", "https://firebaseinstallations.googleapis.com", "https://fcmregistrations.googleapis.com", "'self'", "https://accounts.google.com", "https://oauth2.googleapis.com", "https://www.googleapis.com"],
         imgSrc: ["'self'", "data:", "blob:"],
       },
     },
@@ -53,16 +59,17 @@ const CAPACITOR_ORIGINS = ["https://localhost", "capacitor://localhost", "http:/
 app.use(
   cors({
     origin: [
-      env.NODE_ENV === "production" ? process.env.FRONTEND_URL || "http://localhost:5173" : "http://localhost:5173",
+      ...(env.NODE_ENV === "production" ? [process.env.FRONTEND_URL].filter((s): s is string => !!s) : ["http://localhost:5173"]),
       ...CAPACITOR_ORIGINS,
     ],
-    credentials: true,
+    credentials: false,
   })
 );
 
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
+  skip: (req) => req.method === "GET",
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => {
@@ -77,24 +84,49 @@ const limiter = rateLimit({
   },
 });
 
-app.use("/api/", limiter);
+// Shared screens refresh after household events; reads get their own budget so they
+// cannot consume the existing write/login budget during a shopping trip.
+const readLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  skip: (req) => req.method !== "GET",
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use("/api", (_req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  next();
+}, readLimiter, limiter);
+app.use("/api", parseApiRequest);
+app.use("/api", express.json({ limit: "256kb", inflate: false }),
+  express.urlencoded({ extended: false, limit: "32kb", parameterLimit: 100, inflate: false }));
 
-app.use((req, res, next) => {
-  if (shouldSkipBodyParsing(req)) {
-    return next();
-  }
-
-  jsonParser(req, res, next);
+let stopping = false;
+app.get("/healthz", (_req, res) => {
+  const ready = !stopping && mongoose.connection.readyState === 1;
+  res.set("Cache-Control", "no-store").status(ready ? 200 : 503).json({ ready });
 });
 
-app.use((req, res, next) => {
-  if (shouldSkipBodyParsing(req)) {
-    return next();
-  }
+app.get("/api/household/events", auth, householdEvents);
+app.use(announceHouseholdChanges);
+app.use("/api", CocoRoutes);
+app.use("/api/tags", auth, TagRoutes);
 
-  urlEncodedParser(req, res, next);
+const packageId = "com.davinhub.app";
+app.get("/.well-known/assetlinks.json", (_req, res) => {
+  const fingerprints = process.env.ANDROID_SHA256?.split(",").map(value => value.trim());
+  res.json(fingerprints?.length ? [{
+    relation: ["delegate_permission/common.handle_all_urls"],
+    target: { namespace: "android_app", package_name: packageId, sha256_cert_fingerprints: fingerprints },
+  }] : []);
 });
-
+app.get("/.well-known/apple-app-site-association", (_req, res) => {
+  const team = process.env.APPLE_TEAM_ID;
+  res.json({ applinks: { apps: [], details: team ? [{
+    appID: team + "." + packageId, paths: ["/taco/nfc", "/nfc/*"],
+  }] : [] } });
+});
+app.use("/api/chores", auth, ChoresRoutes);
 app.use("/api/shopping-posts", ShoppingPostsRoutes);
 app.use("/api/reminder-posts", ReminderPostsRoutes);
 app.use("/api/taco", TacoRoutes);
@@ -118,14 +150,36 @@ mongoose
     } else {
       logger.warn("Emails désactivés : EMAIL_USER ou EMAIL_PASS manquant");
     }
+    startMealChecks(env.REMINDER_TIME_ZONE);
+    startTaskChecks(env.REMINDER_TIME_ZONE);
     const port = parseInt(env.PORT, 10);
 
-    app.listen(port, () => {
+    const server = createServer({ headersTimeout: 15_000, requestTimeout: 120_000, keepAliveTimeout: 5_000 }, app);
+    server.maxHeadersCount = 100;
+    const shutdown = () => {
+      if (stopping) return;
+      stopping = true;
+      logger.info("Stopping HTTP server");
+      setTimeout(() => {
+        logger.error("Server shutdown timed out");
+        process.exit(1);
+      }, 20_000).unref();
+      server.close((error) => {
+        mongoose.disconnect().then(
+          () => process.exit(error ? 1 : 0),
+          () => process.exit(1),
+        );
+      });
+      closeHouseholdStreams();
+    };
+    process.on("SIGTERM", shutdown);
+    process.on("SIGINT", shutdown);
+    server.listen(port, () => {
       logger.info(`Server listening on port ${port}`);
       logger.info(`Environment: ${env.NODE_ENV}`);
     });
   })
   .catch((err) => {
-    logger.error("Failed to connect to database", { error: err });
+    logger.error("Failed to connect to database", { name: err.name });
     process.exit(1);
   });

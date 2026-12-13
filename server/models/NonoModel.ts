@@ -10,6 +10,7 @@ const NonoSchema = new Schema<INono>(
       type: String,
       default: DEFAULT_NONO_BIRTH_DATE,
     },
+    checkupTime: { type: String, default: "" },
     checkupDate: {
       type: String,
       default: "",

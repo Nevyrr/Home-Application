@@ -10,46 +10,49 @@
     "cap:sync": "npm run build && npx cap sync",
     "cap:android": "npm run cap:sync && npx cap open android",
     "cap:ios": "npm run cap:sync && npx cap open ios",
-    "android:apk": "node ../../../scripts/build-android-apk.mjs",
-    "android:release": "node ../../../scripts/build-android-apk.mjs --release",
+    "android:apk": "node ../../scripts/build-android-apk.mjs",
+    "android:release": "node ../../scripts/build-android-apk.mjs --release",
     "check": "tsc --noEmit && tsc --project tsconfig.node.json --noEmit",
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
-    "@capacitor/android": "^8.5.2",
-    "@capacitor/core": "^8.5.2",
-    "@capacitor/ios": "^8.5.2",
-    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor-firebase/messaging": "^8.7.0",
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1",
+    "@capacitor/local-notifications": "^8.3.2",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@fontsource-variable/manrope": "^5.3.2",
     "@fortawesome/fontawesome-free": "^7.3.1",
     "date-fns": "^4.4.0",
+    "firebase": "^12.19.0",
     "jwt-decode": "^4.0.0",
-    "react": "^19.3.0",
+    "react": "^19.3.1",
     "react-datepicker": "^9.1.0",
-    "react-dom": "^19.3.0",
+    "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.4"
   },
   "devDependencies": {
-    "@capacitor/assets": "^3.0.5",
-    "@types/react": "^19.3.0",
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.7.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.1",
-    "tailwindcss": "^4.3.3",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.0",
-    "@capacitor/cli": "^8.5.2",
-    "@tailwindcss/vite": "^4.3.3",
-    "@types/node": "^24.13.6"
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
   },
   "overrides": {
+    "plist": "^5.0.1",
+    "@grpc/grpc-js": "^1.14.7",
     "@capacitor/assets": {
-      "sharp": "^0.35.4"
-    },
-    "@capacitor/cli": {
-      "tar": "^7.5.22"
+      "css-what": "^8.1.0"
     },
     "xcode": {
       "uuid": "^11.1.1"

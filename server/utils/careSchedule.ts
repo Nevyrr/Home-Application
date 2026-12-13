@@ -53,8 +53,18 @@ export const buildCareDateUpdate = (
   profile: keyof typeof careFields,
   field: string,
   date: string,
-  current: Record<string, unknown>
+  current: Record<string, unknown>,
+  time?: unknown
 ): Record<string, string | number> => {
+  if (field === "checkupDate" || field === "groomingDate") {
+    const timeField = field === "checkupDate" ? "checkupTime" : "groomingTime";
+    if (!date) return { [field]: "", [timeField]: "" };
+    if (time === undefined) return { [field]: date };
+    if (typeof time !== "string" || (time && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))) {
+      throw createError("Heure de rendez-vous invalide", 400);
+    }
+    return { [field]: date, [timeField]: time };
+  }
   const care = Object.entries(careFields[profile]).find(([, prefix]) => `${prefix}Date` === field);
   if (!care) return { [field]: date };
   const [key, prefix] = care;

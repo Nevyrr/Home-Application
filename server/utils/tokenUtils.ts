@@ -1,49 +1,32 @@
-/**
- * Utilitaires pour la gestion des tokens JWT
- */
-import jwt from 'jsonwebtoken';
-import { env } from '../config/env.js';
+import jwt from "jsonwebtoken";
+import { randomUUID } from "node:crypto";
+import { env } from "../config/env.js";
 
-export interface TokenPayload {
+interface TokenPayload {
   _id: string;
-  type?: 'access' | 'refresh'; // Optionnel pour compatibilité avec les anciens tokens
+  type: "access" | "refresh";
+  sid: string;
 }
 
-/**
- * Crée un token d'accès (court terme)
- */
-export const createAccessToken = (_id: string): string => {
-  const payload: TokenPayload = { _id, type: 'access' };
-  return jwt.sign(payload, env.SECRET, { expiresIn: env.ACCESS_TOKEN_TTL as jwt.SignOptions["expiresIn"] });
-};
+export function createAccessToken(_id: string, sid: string) {
+  return jwt.sign({ _id, sid, type: "access" }, env.SECRET, {
+    algorithm: "HS256", expiresIn: env.ACCESS_TOKEN_TTL as jwt.SignOptions["expiresIn"],
+  });
+}
 
-/**
- * Crée un token de rafraîchissement (long terme)
- */
-export const createRefreshToken = (_id: string): string => {
-  const payload: TokenPayload = { _id, type: 'refresh' };
-  return jwt.sign(payload, env.SECRET, { expiresIn: env.REFRESH_TOKEN_TTL as jwt.SignOptions["expiresIn"] });
-};
+export function createRefreshToken(_id: string, sid: string) {
+  return jwt.sign({ _id, sid, type: "refresh" }, env.SECRET, {
+    algorithm: "HS256", jwtid: randomUUID(), expiresIn: env.REFRESH_TOKEN_TTL as jwt.SignOptions["expiresIn"],
+  });
+}
 
-/**
- * Vérifie et décode un token
- */
-export const verifyToken = (token: string): TokenPayload => {
-  try {
-    return jwt.verify(token, env.SECRET) as TokenPayload;
-  } catch (error) {
-    throw error;
+export function verifyToken(token: string): TokenPayload {
+  const payload = jwt.verify(token, env.SECRET, { algorithms: ["HS256"] });
+  if (typeof payload === "string" || typeof payload.exp !== "number" ||
+      typeof payload._id !== "string" || !/^[a-f\d]{24}$/i.test(payload._id) ||
+      typeof payload.sid !== "string" || !payload.sid ||
+      (payload.type !== "access" && payload.type !== "refresh")) {
+    throw new jwt.JsonWebTokenError("Session invalide");
   }
-};
-
-/**
- * Décode un token sans vérification (pour récupérer les infos même si expiré)
- */
-export const decodeToken = (token: string): TokenPayload | null => {
-  try {
-    return jwt.decode(token) as TokenPayload;
-  } catch {
-    return null;
-  }
-};
-
+  return payload as TokenPayload;
+}

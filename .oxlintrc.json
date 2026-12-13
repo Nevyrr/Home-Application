@@ -1,0 +1,1 @@
+{"ignorePatterns": ["**/dist/**", "server/client/android/**", "server/client/ios/**"]}

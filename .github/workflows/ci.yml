@@ -15,6 +15,7 @@ concurrency:
 jobs:
   verify:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -29,9 +30,24 @@ jobs:
             package-lock.json
             server/package-lock.json
             server/client/package-lock.json
-      - run: npm install --global npm@12.0.2
-      - run: npm run ci:install
-      - run: npm run verify
+      - run: npm install --global npm@12.2.3
+      - run: npm ci
+      - name: Build from a clean checkout as on Render
+        run: npm run build
+        working-directory: server
+        env:
+          NODE_ENV: production
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+        env:
+          TZ: ${{ runner.os == 'Windows' && 'America/New_York' || 'UTC' }}
       - run: npm exec -- cap sync
         working-directory: server/client
+      - run: npm audit
+        if: ${{ !cancelled() }}
+      - run: npm audit --prefix server
+        if: ${{ !cancelled() }}
+      - run: npm audit --prefix server/client
+        if: ${{ !cancelled() }}
 

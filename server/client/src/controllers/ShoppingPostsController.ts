@@ -22,58 +22,21 @@ interface AiGenerateResponse extends ApiEnvelope<{ items?: AiShoppingItem[] }> {
 /**************************** Get all shopping-posts  ********************************/
 const getPosts = async (): Promise<{ posts: ShoppingDay[] }> => {
   const res = await fetchWithAuth("/api/shopping-posts");
-  const data = await readApiResponse<ApiResponse>(res, "Impossible de charger les paniers");
+  const data = await readApiResponse<ApiResponse>(res, "Impossible de charger les courses");
 
   return {
     posts: data.data?.posts || data.posts || [],
   };
 };
 
-/**************************** Create shopping-list  ******************************/
-const createShoppingList = async (name: string): Promise<ApiResponse> => {
-  if (!name) {
-    throw Error("Le nom du panier est obligatoire");
-  }
-
-  const res = await fetchWithAuth("/api/shopping-posts/list", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ name }),
-  });
-
-  const data = await readApiResponse<ApiResponse>(res, "Impossible de creer le panier");
-  return { ...data, success: getApiMessage(data) };
-};
-
-/**************************** Rename shopping-list  ******************************/
-const renameShoppingList = async (shoppingListId: string, name: string): Promise<ApiResponse> => {
-  if (!name || !shoppingListId) {
-    throw Error("Tous les champs sont obligatoires");
-  }
-
-  const res = await fetchWithAuth(`/api/shopping-posts/list/${shoppingListId}`, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ name }),
-  });
-
-  const data = await readApiResponse<ApiResponse>(res, "Impossible de mettre a jour le panier");
-  return { ...data, success: getApiMessage(data) };
-};
-
 /**************************** Create shopping-posts  ******************************/
 const createPost = async (
-  shoppingListId: string,
   title: string,
   count: number,
   unit: string,
   priorityColor: number
 ): Promise<ApiResponse> => {
-  if (!shoppingListId || !title || !count || priorityColor === undefined) {
+  if (!title || !count || priorityColor === undefined) {
     throw Error("Tous les champs sont obligatoires");
   }
 
@@ -82,7 +45,7 @@ const createPost = async (
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ shoppingListId, title, count, unit, priorityColor }),
+    body: JSON.stringify({ title, count, unit, priorityColor }),
   });
 
   const data = await readApiResponse<ApiResponse>(res, "Impossible de creer l'article");
@@ -96,16 +59,6 @@ const deletePost = async (_id: string): Promise<ApiResponse> => {
   });
 
   const data = await readApiResponse<ApiResponse>(res, "Impossible de supprimer l'article");
-  return { ...data, success: getApiMessage(data) };
-};
-
-/**************************** Delete all shopping-posts  ******************************/
-const deletePosts = async (shoppingListId: string): Promise<ApiResponse> => {
-  const res = await fetchWithAuth(`/api/shopping-posts/list/${shoppingListId}`, {
-    method: "DELETE",
-  });
-
-  const data = await readApiResponse<ApiResponse>(res, "Impossible de supprimer les articles");
   return { ...data, success: getApiMessage(data) };
 };
 
@@ -134,6 +87,11 @@ const updatePost = async (
 };
 
 /**************************** Toggle checked shopping-post  ******************************/
+export async function clearCheckedPosts() {
+  const response = await fetchWithAuth("/api/shopping-posts/checked", { method: "DELETE" });
+  await readApiResponse<ApiResponse>(response, "Impossible de retirer les articles achetés");
+}
+
 const toggleCheckedPost = async (_id: string, checked: boolean): Promise<ApiResponse> => {
   const res = await fetchWithAuth(`/api/shopping-posts/${_id}/check`, {
     method: "PATCH",
@@ -144,16 +102,6 @@ const toggleCheckedPost = async (_id: string, checked: boolean): Promise<ApiResp
   });
 
   const data = await readApiResponse<ApiResponse>(res, "Impossible de mettre a jour l'article");
-  return { ...data, success: getApiMessage(data) };
-};
-
-/**************************** Clear checked shopping-posts  ******************************/
-const clearCheckedPosts = async (shoppingListId: string): Promise<ApiResponse> => {
-  const res = await fetchWithAuth(`/api/shopping-posts/list/${shoppingListId}/checked`, {
-    method: "DELETE",
-  });
-
-  const data = await readApiResponse<ApiResponse>(res, "Impossible de vider les articles coches");
   return { ...data, success: getApiMessage(data) };
 };
 
@@ -181,13 +129,9 @@ const generateAiShoppingList = async (description: string): Promise<{ items: AiS
 
 export {
   getPosts,
-  createShoppingList,
-  renameShoppingList,
   createPost,
   deletePost,
-  deletePosts,
   updatePost,
   toggleCheckedPost,
-  clearCheckedPosts,
   generateAiShoppingList,
 };

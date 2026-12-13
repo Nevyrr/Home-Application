@@ -1,7 +1,7 @@
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  closestCorners,
+  type CollisionDetection,
   DndContext,
   DragEndEvent,
   DragOverlay,
@@ -12,8 +12,9 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { SortableContext, useSortable } from "@dnd-kit/sortable";
+import { moveTask, type TaskPosition } from "../../utils/taskOrder.ts";
+import { parseTaskDate, taskPriorities } from "../../utils/taskAgenda.ts";
 import { Alert, Success } from "../../components/index.ts";
 import {
   createPost,
@@ -23,27 +24,20 @@ import {
   reorderPosts,
   updatePost,
 } from "../../controllers/ReminderPostsController.ts";
+import ReminderDialog from "../../components/ReminderDialog.tsx";
+import { useTaskPager } from "../../hooks/useTaskPager.ts";
 import { useApp } from "../../contexts/AppContext.tsx";
 import { useAuth, useErrorHandler } from "../../hooks/index.ts";
-import { ReminderPost } from "../../types/index.ts";
+import { ReminderPost, TaskAccount } from "../../types/index.ts";
 import { canUserWrite, isUserAdmin } from "../../utils/permissions.ts";
 
 const STATUS_OPTIONS: Array<{ value: ReminderPost["status"]; label: string }> = [
-  { value: "todo", label: "A faire" },
+  { value: "todo", label: "À faire" },
   { value: "doing", label: "En cours" },
-  { value: "done", label: "Termine" },
+  { value: "done", label: "Terminé" },
 ];
 
 const COLUMN_ID_PREFIX = "reminder-column-";
-
-const EMPTY_EDITOR: ReminderPostPayload = {
-  title: "",
-  body: "",
-  status: "todo",
-  dueDate: "",
-  dueTime: "",
-  amount: null,
-};
 
 const normalizeDueDate = (dueDate?: string | Date | null): string => {
   if (!dueDate) {
@@ -60,6 +54,7 @@ const normalizeDueDate = (dueDate?: string | Date | null): string => {
 };
 
 const toPayload = (post: ReminderPost): ReminderPostPayload => ({
+  priorityColor: post.priorityColor,
   title: post.title,
   body: post.body || "",
   status: post.status || "todo",
@@ -67,15 +62,9 @@ const toPayload = (post: ReminderPost): ReminderPostPayload => ({
   dueTime: post.dueTime || "",
   amount: post.amount ?? null,
   sortOrder: post.sortOrder,
+  recurrence: post.recurrence || "none",
+  expectedUpdatedAt: post.updatedAt,
 });
-
-const formatAmount = (amount?: number | null): string | null => {
-  if (typeof amount !== "number" || Number.isNaN(amount)) {
-    return null;
-  }
-
-  return amount.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
-};
 
 const compareByManualOrder = (a: ReminderPost, b: ReminderPost): number => {
   return (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
@@ -88,127 +77,55 @@ const isColumnId = (id: string): boolean => id.startsWith(COLUMN_ID_PREFIX);
 const getStatusFromColumnId = (columnId: string): ReminderPost["status"] =>
   columnId.replace(COLUMN_ID_PREFIX, "") as ReminderPost["status"];
 
-const getStatusLabel = (status: ReminderPost["status"]): string =>
-  STATUS_OPTIONS.find((option) => option.value === status)?.label || "A faire";
+const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
 
-const formatDueDate = (dueDate?: string | Date | null, dueTime?: string | null): string => {
-  if (!dueDate) {
-    return "Sans echeance";
-  }
-
-  const parsedDate = dueDate instanceof Date ? dueDate : new Date(dueDate);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    return "Sans echeance";
-  }
-
-  const dateLabel = parsedDate.toLocaleDateString("fr-FR", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-
-  return dueTime ? `${dateLabel} a ${dueTime}` : dateLabel;
-};
-
-interface ReminderTaskCardProps {
-  post: ReminderPost;
-  canManage: boolean;
-  onEdit: (post: ReminderPost) => void;
-  onDelete: (postId: string) => void;
+function TaskLabel({ post }: { post: ReminderPost }) {
+  const date = parseTaskDate(post.dueDate);
+  return (
+    <span className="reminder-task-title">
+      <strong><i className="fa-solid fa-flag task-priority" data-level={post.priorityColor}
+        aria-label={taskPriorities[post.priorityColor]} title={taskPriorities[post.priorityColor]} /> {post.title}</strong>
+      {(post.assigneeName || date) && <small>
+        {post.assigneeName && <span><i className="fa-solid fa-user" aria-hidden /> {post.assigneeName}</span>}
+        {date && <time dateTime={normalizeDueDate(post.dueDate)}><i className="fa-regular fa-calendar" aria-hidden /> {shortDate.format(date)}</time>}
+      </small>}
+    </span>
+  );
 }
 
-const ReminderTaskCardContent = ({ post, canManage, onEdit, onDelete, dragHandle }: ReminderTaskCardProps & {
-  dragHandle?: ReactNode;
-}) => {
-  return (
-    <>
-      <div className="reminder-task-top">
-        <div className="reminder-task-summary">
-          <span className={`reminder-status-badge status-${post.status}`}>{getStatusLabel(post.status || "todo")}</span>
-          {formatAmount(post.amount) && <span className="reminder-amount-badge">{formatAmount(post.amount)}</span>}
-          <div className="reminder-task-meta">
-            <span>{post.username}</span>
-            <span className="meta-separator">|</span>
-            <span>{formatDueDate(post.dueDate, post.dueTime)}</span>
-          </div>
-        </div>
-
-        {dragHandle}
-      </div>
-
-      <h3>{post.title}</h3>
-
-      {post.body ? (
-        <p className="reminder-task-body">{post.body}</p>
-      ) : (
-        <p className="reminder-task-body muted-copy">Aucune note ajoutee.</p>
-      )}
-
-      {canManage && (
-        <div className="reminder-task-actions">
-          <button type="button" className="ghost-button" onClick={() => onEdit(post)}>
-            Modifier
-          </button>
-          <button type="button" className="danger-button" onClick={() => onDelete(post._id)}>
-            Supprimer
-          </button>
-        </div>
-      )}
-    </>
-  );
-};
-
-const SortableReminderCard = ({ post, canManage, onEdit, onDelete }: ReminderTaskCardProps) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: post._id,
-    disabled: !canManage,
-    data: {
-      type: "post",
-      postId: post._id,
-      status: post.status || "todo",
-    },
+function SortableReminderCard({ post, draggable, shift, onOpen }: {
+  post: ReminderPost; draggable: boolean; shift: number; onOpen: (post: ReminderPost) => void;
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useSortable({
+    id: post._id, disabled: { draggable: !draggable, droppable: false }, data: { status: post.status },
   });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
-
-  const dragHandle = canManage ? (
-    <button
-      type="button"
-      className="reminder-drag-handle"
-      title="Glisser pour deplacer"
-      aria-label={`Deplacer ${post.title}`}
-      {...attributes}
-      {...listeners}
-    >
-      <i className="fa-solid fa-grip-lines"></i>
-    </button>
-  ) : null;
-
   return (
-    <article ref={setNodeRef} style={style} className={`reminder-task-card status-${post.status} ${isDragging ? "is-dragging" : ""}`}>
-      <ReminderTaskCardContent post={post} canManage={canManage} onEdit={onEdit} onDelete={onDelete} dragHandle={dragHandle} />
-    </article>
+    <button type="button" ref={setNodeRef} {...(draggable ? attributes : {})} {...listeners}
+      className={`reminder-task-card status-${post.status} ${isDragging ? "is-dragging" : ""}`}
+      data-shift={shift} data-movable={draggable} onClick={() => onOpen(post)} title={post.title}>
+      <TaskLabel post={post} />
+    </button>
   );
-};
+}
 
 const ReminderColumn = ({
   status,
   label,
+  offset,
   posts,
-  canManagePost,
-  onEdit,
-  onDelete,
+  canMove,
+  preview,
+  onOpen,
+  onAdd,
 }: {
   status: ReminderPost["status"];
   label: string;
+  offset: number;
   posts: ReminderPost[];
-  canManagePost: (post: ReminderPost) => boolean;
-  onEdit: (post: ReminderPost) => void;
-  onDelete: (postId: string) => void;
+  canMove: (post: ReminderPost) => boolean;
+  preview: Map<string, number>;
+  onOpen: (post: ReminderPost) => void;
+  onAdd?: () => void;
 }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: getColumnId(status),
@@ -219,32 +136,28 @@ const ReminderColumn = ({
   });
 
   return (
-    <section className={`reminder-column column-${status} ${isOver ? "is-over" : ""}`}>
+    <section
+      data-current={offset === 0}
+      style={{ "--page-offset": offset } as CSSProperties}
+      className={`reminder-column column-${status} ${isOver ? "is-over" : ""}`}>
       <div className="reminder-column-head">
-        <div>
-          <p className="eyebrow">Statut</p>
-          <h2>{label}</h2>
-        </div>
+        <h2>{label}</h2>
         <span className="reminder-column-count">{posts.length}</span>
       </div>
 
       <div ref={setNodeRef} className={`reminder-column-list ${isOver ? "is-over" : ""}`}>
-        <SortableContext items={posts.map((post) => post._id)} strategy={verticalListSortingStrategy}>
-          {posts.length === 0 ? (
-            <div className="reminder-column-empty">Deposez une tache ici.</div>
-          ) : (
-            posts.map((post) => (
-              <SortableReminderCard
-                key={post._id}
-                post={post}
-                canManage={canManagePost(post)}
-                onEdit={onEdit}
-                onDelete={onDelete}
-              />
-            ))
-          )}
+        <SortableContext items={posts.map((post) => post._id)} strategy={() => null}>
+          {posts.map((post) => (
+            <SortableReminderCard key={post._id} post={post} draggable={canMove(post)} shift={preview.get(post._id) ?? 0} onOpen={onOpen} />
+          ))}
         </SortableContext>
+        {!onAdd && !posts.length && <p className="muted-copy">Aucune tâche</p>}
       </div>
+      {onAdd && (
+        <button type="button" className="reminder-add" onClick={onAdd} aria-label={`Ajouter une tâche dans « ${label} »`}>
+          <i aria-hidden="true" className="fa-solid fa-plus" /> Ajouter une tâche
+        </button>
+      )}
     </section>
   );
 };
@@ -255,9 +168,14 @@ const ReminderTab = () => {
   const { error, success, setError, setSuccess, handleAsyncOperation } = useErrorHandler();
   const canWrite = canUserWrite(user);
 
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editor, setEditor] = useState<ReminderPostPayload>(EMPTY_EDITOR);
+  const [selection, setSelection] = useState<{ status: ReminderPost["status"]; post?: ReminderPost } | null>(null);
+  const [accounts, setAccounts] = useState<TaskAccount[]>([]);
+  const [mine, setMine] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [overId, setOverId] = useState<string | null>(null);
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
+  const pager = useTaskPager(STATUS_OPTIONS.length);
+  const currentStatus = STATUS_OPTIONS[pager.index].value;
   const latestLoadRequestRef = useRef(0);
   const reminderVersionRef = useRef(0);
 
@@ -269,7 +187,7 @@ const ReminderTab = () => {
     }),
     useSensor(TouchSensor, {
       activationConstraint: {
-        delay: 160,
+        delay: 260,
         tolerance: 8,
       },
     })
@@ -284,217 +202,104 @@ const ReminderTab = () => {
     }
 
     const orderedPosts = [...data.posts].sort(compareByManualOrder);
+    setAccounts(data.accounts);
     setReminderPosts(orderedPosts);
   };
 
   useEffect(() => {
     loadReminderPosts().catch((loadError) => {
-      setError(loadError instanceof Error ? loadError.message : "Erreur lors du chargement des taches");
+      setError(loadError instanceof Error ? loadError.message : "Erreur lors du chargement des tâches");
     });
   }, []);
-
-  const updateEditor = <K extends keyof ReminderPostPayload>(key: K, value: ReminderPostPayload[K]) => {
-    setEditor((previousState) => ({
-      ...previousState,
-      [key]: value,
-    }));
-  };
-
-  const resetEditor = () => {
-    setEditor(EMPTY_EDITOR);
-    setEditingId(null);
-  };
-
-  const handleEdit = (post: ReminderPost) => {
-    if (!canWrite) {
-      return;
-    }
-
-    setEditingId(post._id);
-    setEditor(toPayload(post));
-  };
 
   const canManagePost = (post: ReminderPost): boolean => {
     return canWrite && (post.user === user.id || isUserAdmin(user));
   };
 
-  const handleSubmit = async () => {
-    if (!canWrite) {
-      return;
-    }
-
-    await handleAsyncOperation(async () => {
-      if (editingId) {
-        const response = await updatePost(editingId, editor);
-        await loadReminderPosts();
-        if (response.success) {
-          setSuccess(response.success);
-        }
-      } else {
-        const response = await createPost(editor);
-        await loadReminderPosts();
-        if (response.success) {
-          setSuccess(response.success);
-        }
-      }
-
-      resetEditor();
-    }, null).catch(() => undefined);
+  const finishChange = (message?: string) => {
+    setSelection(null);
+    if (message) setSuccess(message);
+    void handleAsyncOperation(() => loadReminderPosts()).catch(() => undefined);
   };
 
-  const handleDelete = async (postId: string) => {
-    if (!canWrite) {
-      return;
-    }
-
-    if (!confirm("Confirmer la suppression de cette tache ?")) {
-      return;
-    }
-
-    await handleAsyncOperation(async () => {
-      const response = await deletePost(postId);
-      await loadReminderPosts();
-      if (response.success) {
-        setSuccess(response.success);
-      }
-    }, null).catch(() => undefined);
-  };
-
-  const buildReorderedPosts = (
-    currentPosts: ReminderPost[],
-    activeId: string,
-    overId: string
-  ): { nextPosts: ReminderPost[]; activePost: ReminderPost | null; destinationStatus: ReminderPost["status"] | null } => {
-    const orderedPosts = [...currentPosts].sort(compareByManualOrder);
-    const activePost = orderedPosts.find((post) => post._id === activeId);
-
-    if (!activePost) {
-      return { nextPosts: orderedPosts, activePost: null, destinationStatus: null };
-    }
-
-    const sourceStatus = activePost.status || "todo";
-    const postsByStatusMap: Record<ReminderPost["status"], ReminderPost[]> = {
-      todo: orderedPosts.filter((post) => post._id !== activeId && (post.status || "todo") === "todo"),
-      doing: orderedPosts.filter((post) => post._id !== activeId && (post.status || "todo") === "doing"),
-      done: orderedPosts.filter((post) => post._id !== activeId && (post.status || "todo") === "done"),
-    };
-
-    if (isColumnId(overId)) {
-      const destinationStatus = getStatusFromColumnId(overId);
-      postsByStatusMap[destinationStatus].push({ ...activePost, status: destinationStatus });
-
-      const nextPosts = STATUS_OPTIONS.flatMap((option) => postsByStatusMap[option.value]).map((post, index) => ({
-        ...post,
-        sortOrder: index,
-      }));
-
-      return { nextPosts, activePost, destinationStatus };
-    }
-
-    const overPost = orderedPosts.find((post) => post._id === overId);
-
-    if (!overPost) {
-      return { nextPosts: orderedPosts, activePost, destinationStatus: sourceStatus };
-    }
-
-    const destinationStatus = overPost.status || "todo";
-
-    if (destinationStatus === sourceStatus) {
-      const sourcePosts = orderedPosts.filter((post) => (post.status || "todo") === sourceStatus);
-      const activeIndex = sourcePosts.findIndex((post) => post._id === activeId);
-      const overIndex = sourcePosts.findIndex((post) => post._id === overId);
-
-      if (activeIndex === -1 || overIndex === -1) {
-        return { nextPosts: orderedPosts, activePost, destinationStatus };
-      }
-
-      postsByStatusMap[sourceStatus] = arrayMove(sourcePosts, activeIndex, overIndex);
-    } else {
-      const destinationPosts = postsByStatusMap[destinationStatus];
-      const overIndex = destinationPosts.findIndex((post) => post._id === overId);
-      const insertIndex = overIndex === -1 ? destinationPosts.length : overIndex;
-      destinationPosts.splice(insertIndex, 0, { ...activePost, status: destinationStatus });
-    }
-
-    const nextPosts = STATUS_OPTIONS.flatMap((option) => postsByStatusMap[option.value]).map((post, index) => ({
-      ...post,
-      sortOrder: index,
-    }));
-
-    return { nextPosts, activePost, destinationStatus };
-  };
-
+  const canMove = (post: ReminderPost) => !savingOrder && canWrite && (canManagePost(post) || post.assignee === user.id);
   const orderedPosts = [...reminderPosts].sort(compareByManualOrder);
-  const postsByStatus: Record<ReminderPost["status"], ReminderPost[]> = {
-    todo: [],
-    doing: [],
-    done: [],
+  const visible = mine ? orderedPosts.filter(post => post.assignee === user.id) : orderedPosts;
+  const activeDragPost = visible.find(post => post._id === activeDragId);
+
+  function position(id: string | null): TaskPosition | null {
+    if (!id) return null;
+    if (isColumnId(id)) return { status: getStatusFromColumnId(id), before: null };
+    const next = visible.find(post => post._id === id);
+    return next ? { status: next.status, before: id } : null;
+  }
+
+  // Hit-test untransformed card slots. A gap means "before the next card", not "append".
+  const collisions: CollisionDetection = ({ pointerCoordinates: point, droppableRects }) => {
+    const board = pager.boardRef.current?.getBoundingClientRect();
+    if (!board || !point || point.y < board.top || point.y > board.bottom) return [];
+    const column = pager.mobile ? currentStatus : STATUS_OPTIONS.find(({ value }) => {
+      const rect = droppableRects.get(getColumnId(value));
+      return rect && point.x >= rect.left - 10 && point.x <= rect.right + 10;
+    })?.value;
+    if (!column) return [];
+    const next = visible.find(post => {
+      if (post.status !== column || post._id === activeDragId) return false;
+      const rect = droppableRects.get(post._id);
+      return rect && point.y < rect.top + rect.height / 2;
+    });
+    return [{ id: next?._id ?? getColumnId(column) }];
   };
 
-  orderedPosts.forEach((post) => {
-    postsByStatus[post.status || "todo"].push(post);
-  });
-
-  const todoCount = postsByStatus.todo.length;
-  const doingCount = postsByStatus.doing.length;
-  const doneCount = postsByStatus.done.length;
-  const activeDragPost = activeDragId ? orderedPosts.find((post) => post._id === activeDragId) || null : null;
+  const preview = new Map<string, number>();
+  const target = position(overId);
+  if (activeDragPost && target) {
+    const moved = moveTask(visible, activeDragPost._id, target);
+    for (const { value } of STATUS_OPTIONS) {
+      const indices = new Map(moved.filter(task => task.status === value).map((task, i) => [task._id, i]));
+      visible.filter(task => task.status === value).forEach((task, i) => {
+        preview.set(task._id, (indices.get(task._id) ?? i) - i);
+      });
+    }
+  }
 
   const handleDragStart = (event: DragStartEvent) => {
     const activeId = String(event.active.id);
     const activePost = orderedPosts.find((post) => post._id === activeId);
 
-    if (!activePost || !canManagePost(activePost)) {
+    if (!activePost || !canMove(activePost)) {
       setActiveDragId(null);
       return;
     }
 
+    pager.startDrag(event);
     setActiveDragId(activeId);
   };
 
   const handleDragEnd = async (event: DragEndEvent) => {
-    const overId = event.over?.id ? String(event.over.id) : null;
-    const activeId = String(event.active.id);
+    pager.stopDrag();
     setActiveDragId(null);
-
-    if (!overId || activeId === overId) {
-      return;
-    }
-
-    const { nextPosts, activePost, destinationStatus } = buildReorderedPosts(orderedPosts, activeId, overId);
-
-    if (!activePost || !destinationStatus) {
-      return;
-    }
-
-    const hasChanged =
-      nextPosts.map((post) => post._id).join(",") !== orderedPosts.map((post) => post._id).join(",") ||
-      (activePost.status || "todo") !== destinationStatus;
-
-    if (!hasChanged) {
-      return;
-    }
-
+    setOverId(null);
+    const destination = position(event.over ? String(event.over.id) : null);
+    if (!destination || !activeDragPost || !canMove(activeDragPost)) return;
+    const activeId = activeDragPost._id;
+    if (moveTask(visible, activeId, destination) === visible) return;
+    const nextPosts = moveTask(orderedPosts, activeId, destination);
+    setSavingOrder(true);
     const previousPosts = orderedPosts;
     const nextReminderVersion = reminderVersionRef.current + 1;
     reminderVersionRef.current = nextReminderVersion;
     setReminderPosts(nextPosts);
 
     await handleAsyncOperation(async () => {
-      if ((activePost.status || "todo") !== destinationStatus) {
-        await updatePost(activePost._id, {
-          ...toPayload(activePost),
-          status: destinationStatus,
-        });
-      }
-
-      await reorderPosts(nextPosts.map((post) => post._id));
+      await reorderPosts(nextPosts.map(post => post._id), {
+        id: activeId, status: destination.status, expectedUpdatedAt: activeDragPost.updatedAt,
+      });
       await loadReminderPosts(nextReminderVersion);
-      setSuccess("Tache deplacee");
     }, null).catch(async () => {
       setReminderPosts(previousPosts);
       await loadReminderPosts(nextReminderVersion).catch(() => undefined);
-    });
+    }).finally(() => setSavingOrder(false));
   };
 
   return (
@@ -502,177 +307,95 @@ const ReminderTab = () => {
       {success && <Success msg={success} setMsg={setSuccess} />}
       {error && <Alert msg={error} setMsg={setError} />}
 
-      <div className="reminder-hero">
-        <div>
-          <h1 className="title reminder-title">Liste de taches partagee</h1>
+      <header className="board-heading">
+        <h1 className="title reminder-title">Tâches</h1>
+        <button className="ghost-button mine-filter" aria-pressed={mine} onClick={() => setMine(!mine)}>
+          <i className="fa-solid fa-user" aria-hidden /> Assignées à moi
+        </button>
+      </header>
+      {selection && (
+        <ReminderDialog
+          accounts={accounts}
+          initialAssignee={mine ? user.id ?? undefined : undefined}
+          post={selection.post}
+          column={STATUS_OPTIONS.find(({ value }) => value === selection.status)?.label}
+          canManage={selection.post ? canManagePost(selection.post) : canWrite}
+          onClose={() => setSelection(null)}
+          onSave={async (fields) => {
+            const response = selection.post
+              ? await updatePost(selection.post._id, { ...toPayload(selection.post), ...fields })
+              : await createPost({ ...fields, status: selection.status });
+            finishChange(response.success);
+          }}
+          onDelete={async (id) => finishChange((await deletePost(id)).success)}
+        />
+      )}
+
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collisions}
+        onDragOver={({ over }) => setOverId(over ? String(over.id) : null)}
+        onDragStart={handleDragStart}
+        onDragMove={pager.moveDrag}
+        onDragCancel={() => {
+          pager.stopDrag();
+          setOverId(null);
+          setActiveDragId(null);
+        }}
+        onDragEnd={handleDragEnd}
+      >
+        {pager.mobile ? (
+          <p className="reminder-order-hint">
+            Balayez pour changer de colonne.{canWrite && " Maintenez une tâche pour la déplacer."}
+          </p>
+        ) : canWrite && orderedPosts.length > 0 && (
+          <p className="reminder-order-hint">Glissez une tâche pour la déplacer ou changer son ordre.</p>
+        )}
+
+        <div className="reminder-board-columns" data-dragging={!!activeDragId} ref={pager.boardRef} {...pager.swipe}>
+          {STATUS_OPTIONS.map((column, index) => (
+            <ReminderColumn
+              key={column.value}
+              offset={index - pager.index}
+              status={column.value}
+              label={column.label}
+              posts={visible.filter(post => post.status === column.value)}
+              preview={preview}
+              canMove={canMove}
+              onOpen={(post) => setSelection({ status: column.value, post })}
+              onAdd={canWrite ? () => setSelection({ status: column.value }) : undefined}
+            />
+          ))}
         </div>
 
-        <div className="reminder-stats">
-          <div className="reminder-stat">
-            <span className="reminder-stat-value">{todoCount}</span>
-            <span className="reminder-stat-label">A faire</span>
-          </div>
-          <div className="reminder-stat">
-            <span className="reminder-stat-value">{doingCount}</span>
-            <span className="reminder-stat-label">En cours</span>
-          </div>
-          <div className="reminder-stat">
-            <span className="reminder-stat-value">{doneCount}</span>
-            <span className="reminder-stat-label">Termine</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="reminder-layout">
-        <aside className="reminder-editor">
-          <div className="reminder-panel-head">
-            <div>
-              <p className="eyebrow">Edition</p>
-              <h2>{editingId ? "Modifier la tache" : "Nouvelle tache"}</h2>
-            </div>
-            {editingId && (
-              <button className="ghost-button" onClick={resetEditor}>
-                Annuler
-              </button>
-            )}
-          </div>
-
-          <div className="reminder-form-grid">
-            <label className="reminder-field">
-              <span>Titre</span>
-              <input
-                className="input"
-                disabled={!canWrite}
-                value={editor.title}
-                onChange={(event) => updateEditor("title", event.target.value)}
-                placeholder="Ex: appeler le plombier"
+        {pager.mobile && (
+          <nav className="reminder-pager" aria-label="Colonnes des tâches">
+            {STATUS_OPTIONS.map(({ value, label }, index) => (
+              <button
+                key={value}
+                type="button"
+                aria-label={label}
+                aria-current={value === currentStatus ? "step" : undefined}
+                onClick={() => pager.select(index)}
               />
-            </label>
+            ))}
+            <span className="sr-only" aria-live="polite">{STATUS_OPTIONS[pager.index].label}</span>
+          </nav>
+        )}
 
-            <label className="reminder-field">
-              <span>Notes</span>
-              <textarea
-                className="input reminder-textarea"
-                disabled={!canWrite}
-                value={editor.body}
-                onChange={(event) => updateEditor("body", event.target.value)}
-                placeholder="Infos utiles, pieces a prevoir, contraintes..."
-                rows={5}
-              />
-            </label>
-
-            <div className="reminder-form-row">
-              <label className="reminder-field">
-                <span>Statut</span>
-                <select
-                  className="input"
-                  disabled={!canWrite}
-                  value={editor.status}
-                  onChange={(event) => updateEditor("status", event.target.value as ReminderPost["status"])}
-                >
-                  {STATUS_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="reminder-field">
-                <span>Echeance</span>
-                <input
-                  type="date"
-                  className="input compact-native-date-input"
-                  disabled={!canWrite}
-                  value={editor.dueDate || ""}
-                  onChange={(event) => updateEditor("dueDate", event.target.value)}
-                />
-              </label>
-
-              <label className="reminder-field">
-                <span>Heure (optionnel)</span>
-                <input
-                  type="time"
-                  className="input compact-native-date-input"
-                  disabled={!canWrite}
-                  value={editor.dueTime || ""}
-                  onChange={(event) => updateEditor("dueTime", event.target.value)}
-                />
-              </label>
-            </div>
-
-            <label className="reminder-field">
-              <span>Montant (optionnel)</span>
-              <input
-                type="number"
-                className="input"
-                disabled={!canWrite}
-                min="0"
-                step="0.01"
-                inputMode="decimal"
-                value={editor.amount ?? ""}
-                onChange={(event) =>
-                  updateEditor("amount", event.target.value === "" ? null : Number(event.target.value))
-                }
-                placeholder="Ex: 45.90"
-              />
-              <span className="reminder-field-hint">
-                Renseigne un montant et une echeance pour recevoir un email de rappel le jour J (utile pour une facture).
-                Si tu precises aussi une heure, la notification sur le telephone arrive 30 min avant au lieu du matin meme.
-              </span>
-            </label>
-
-            <button className="btn" onClick={handleSubmit} disabled={!canWrite}>
-              {editingId ? "Mettre a jour la tache" : "Ajouter a la liste"}
-            </button>
-          </div>
-        </aside>
-
-        <div className="reminder-board">
-          {orderedPosts.length === 0 ? (
-            <div className="reminder-empty-state">
-              <i className="fa-solid fa-list-check"></i>
-              <p>Aucune tache pour le moment.</p>
-            </div>
-          ) : (
-            <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-              <p className="reminder-order-hint">Glissez une carte pour changer son ordre ou la faire passer dans une autre colonne.</p>
-
-              <div className="reminder-board-columns">
-                {STATUS_OPTIONS.map((column) => (
-                  <ReminderColumn
-                    key={column.value}
-                    status={column.value}
-                    label={column.label}
-                    posts={postsByStatus[column.value]}
-                    canManagePost={canManagePost}
-                    onEdit={handleEdit}
-                    onDelete={handleDelete}
-                  />
-                ))}
-              </div>
-
-              {typeof document !== "undefined"
-                ? createPortal(
-                    <DragOverlay zIndex={999}>
-                      {activeDragPost ? (
-                        <article className={`reminder-task-card status-${activeDragPost.status} drag-overlay`}>
-                          <ReminderTaskCardContent
-                            post={activeDragPost}
-                            canManage={false}
-                            onEdit={handleEdit}
-                            onDelete={handleDelete}
-                          />
-                        </article>
-                      ) : null}
-                    </DragOverlay>,
-                    document.body
-                  )
-                : null}
-            </DndContext>
-          )}
-        </div>
-      </div>
+        {typeof document !== "undefined"
+          ? createPortal(
+              <DragOverlay zIndex={999} dropAnimation={null}>
+                {activeDragPost ? (
+                  <article className={`reminder-task-card status-${activeDragPost.status} drag-overlay`}>
+                    <TaskLabel post={activeDragPost} />
+                  </article>
+                ) : null}
+              </DragOverlay>,
+              document.body
+            )
+          : null}
+      </DndContext>
     </section>
   );
 };

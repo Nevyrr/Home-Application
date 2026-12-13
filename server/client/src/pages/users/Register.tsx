@@ -26,7 +26,7 @@ const Register = () => {
       email: storedUser.email || "",
       receiveEmail: storedUser.receiveEmail === "true",
       isAdmin: storedUser.isAdmin === "true",
-      accessLevel: storedUser.accessLevel || "writable",
+      accessLevel: storedUser.accessLevel || "readonly",
     });
   };
 
@@ -73,8 +73,10 @@ const Register = () => {
             onChange={(event) => setFormData({ ...formData, email: event.target.value })}
             autoComplete="username"
           />
+          <small>15 caractères minimum, 72 octets maximum.</small>
           <input
             type="password"
+            minLength={15}
             placeholder="Mot de passe"
             className="input"
             value={formData.password}

@@ -1,76 +1,29 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Capacitor } from "@capacitor/core";
-import { getTacoData } from "../controllers/TacoController.ts";
-import { getNonoData } from "../controllers/NonoController.ts";
-import { getPosts } from "../controllers/ReminderPostsController.ts";
-import {
-  buildNonoReminders,
-  buildReminderPostReminders,
-  buildTacoReminders,
-  cancelAllManagedReminders,
-  cancelRetiredReminders,
-  isNonoManagedId,
-  isReminderPostManagedId,
-  isTacoManagedId,
-  rescheduleReminders,
-} from "../utils/localNotifications.ts";
+import { canUserWrite, isUserAdmin } from "../utils/permissions.ts";
+import { useApp } from "../contexts/AppContext.tsx";
 
-/**
- * Reprogramme les notifications locales (vermifuge/anti-puce/vaccins/rappels) a chaque ouverture de l'appli native, tant que l'utilisateur n'a pas
- * desactive les notifications sur son profil (`enabled` = connecte ET case cochee).
- */
-export const useReminderNotifications = (enabled: boolean): void => {
+export const useReminderNotifications = (enabled: boolean, ready: boolean): void => {
+  const { taco, nono, reminderPosts, user } = useApp();
+  // Serialize device calls: an older schedule must finish before the newest one starts.
+  const queue = useRef(Promise.resolve());
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) {
-      return;
-    }
-
-    if (!enabled) {
-      // Desactive (deconnecte ou case decochee) : on annule ce qui etait deja programme.
-      void cancelAllManagedReminders().catch(() => undefined);
-      return;
-    }
-
-    let cancelled = false;
-
-    const syncNotifications = async () => {
-      try {
-        await cancelRetiredReminders();
-        const [taco, nono, { posts }] = await Promise.all([
-          getTacoData(),
-          getNonoData(),
-          getPosts(),
-        ]);
-
-        if (cancelled) {
-          return;
-        }
-
-        await rescheduleReminders(buildTacoReminders(taco), isTacoManagedId);
-        if (cancelled) {
-          await cancelAllManagedReminders();
-          return;
-        }
-
-        await rescheduleReminders(buildNonoReminders(nono), isNonoManagedId);
-        if (cancelled) {
-          await cancelAllManagedReminders();
-          return;
-        }
-
-        await rescheduleReminders(buildReminderPostReminders(posts), isReminderPostManagedId);
-        if (cancelled) {
-          await cancelAllManagedReminders();
-        }
-      } catch {
-        // Silencieux : la synchro reessaiera a la prochaine ouverture de l'appli.
-      }
-    };
-
-    void syncNotifications();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled]);
+    if (!Capacitor.isNativePlatform() || (enabled && !ready)) return;
+    let obsolete = false;
+    queue.current = queue.current.catch(() => undefined).then(async () => {
+      const {
+        buildTacoReminders, buildNonoReminders, buildReminderPostReminders,
+        cancelAllManagedReminders, cancelRetiredReminders, rescheduleReminders,
+        isTacoManagedId, isNonoManagedId, isReminderPostManagedId,
+      } = await import("../utils/localNotifications.ts");
+      if (obsolete) return;
+      if (!enabled) { await cancelAllManagedReminders(); return; }
+      await cancelRetiredReminders();
+      await rescheduleReminders(buildTacoReminders(taco), isTacoManagedId);
+      await rescheduleReminders(buildNonoReminders(nono), isNonoManagedId);
+      await rescheduleReminders(buildReminderPostReminders(reminderPosts.filter(task => !task.assignee), task =>
+        canUserWrite(user) && (isUserAdmin(user) || task.user === user.id)), isReminderPostManagedId);
+    }).catch(() => undefined);
+    return () => { obsolete = true; };
+  }, [enabled, ready, taco, nono, reminderPosts, user]);
 };

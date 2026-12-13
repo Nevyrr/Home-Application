@@ -19,6 +19,8 @@ const TacoSchema = new Schema<ITaco>({
         type: String,
         default: ""
     },
+    groomingTime: { type: String, default: "" },
+    groomingDate: { type: String, default: "" },
     annualVaccineDate: {
         type: String,
         default: ""
